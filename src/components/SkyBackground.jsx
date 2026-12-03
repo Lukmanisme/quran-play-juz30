@@ -65,8 +65,8 @@ export default function SkyBackground({ children, showHills = true }) {
         )}
       </div>
 
-      {/* Mobile-First 9:16 Container */}
-      <div className="relative z-10 w-full max-w-[440px] min-h-[100dvh] flex flex-col">
+      {/* Responsive Container (mobile-first, expands cleanly on tablet/PC) */}
+      <div className="relative z-10 w-full max-w-4xl min-h-[100dvh] flex flex-col">
         {children}
       </div>
     </div>

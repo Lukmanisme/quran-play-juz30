@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Heart,
@@ -25,6 +25,7 @@ import { GameOverModal, LevelCompleteModal } from './Modals.jsx';
 
 const MAX_LIVES = 5;
 const MAX_HINTS = 3;
+const FLIGHT_DURATION_MS = 280;
 
 export default function Gameplay({
   profile,
@@ -59,12 +60,37 @@ export default function Gameplay({
   const [recitingVerseNumber, setRecitingVerseNumber] = useState(null);
   const [floatingPoints, setFloatingPoints] = useState(null);
   const [stageCleared, setStageCleared] = useState(false);
+  const [isFinishingStage, setIsFinishingStage] = useState(false);
   const [isWin, setIsWin] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
+  const [flyingWords, setFlyingWords] = useState([]);
+
+  const targetSlotRef = useRef(null);
+  const wordBankGridRef = useRef(null);
+  const timersRef = useRef([]);
+  const lastChoicesRef = useRef([]);
+
+  const registerTimer = useCallback((fn, delay) => {
+    const id = setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, delay);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const clearFlyingState = useCallback(() => {
+    timersRef.current.forEach((id) => clearTimeout(id));
+    timersRef.current = [];
+    setFlyingWords([]);
+    setIsFinishingStage(false);
+  }, []);
 
   useEffect(() => {
     return () => {
       audioManager.stopMurottal();
+      timersRef.current.forEach((id) => clearTimeout(id));
+      timersRef.current = [];
     };
   }, []);
 
@@ -76,6 +102,7 @@ export default function Gameplay({
 
   const resetGameState = useCallback(() => {
     audioManager.stopMurottal();
+    clearFlyingState();
     setRecitingVerseNumber(null);
     setStageIndex(0);
     setMushafCursor(0);
@@ -92,7 +119,7 @@ export default function Gameplay({
     setStageCleared(false);
     setIsWin(false);
     setIsGameOver(false);
-  }, []);
+  }, [clearFlyingState]);
 
   const loadSurahContent = useCallback(async () => {
     setLoading(true);
@@ -158,12 +185,15 @@ export default function Gameplay({
 
   // 6 pilihan kata acak setiap kali targetWord / posisi berubah
   const choices = useMemo(() => {
-    if (!targetWord) return [];
+    if (!targetWord) return isFinishingStage ? lastChoicesRef.current : [];
     const pool = mode === 'mushaf' ? allArabicWords : allTranslationWords;
-    return buildWordChoices(targetWord, pool, mode);
+    const nextChoices = buildWordChoices(targetWord, pool, mode);
+    lastChoicesRef.current = nextChoices;
+    return nextChoices;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     targetWord,
+    isFinishingStage,
     mode,
     stageIndex,
     mushafCursor,
@@ -202,8 +232,67 @@ export default function Gameplay({
     [surah.id, mode, onCompleteSurah]
   );
 
+  const inFlightKeys = useMemo(
+    () => new Set(flyingWords.map((item) => item.slotKey)),
+    [flyingWords]
+  );
+
+  const launchFlyingWord = useCallback(
+    ({ slotKey, text, isArabic, isHint, sourceEl }) => {
+      const targetEl = targetSlotRef.current;
+      if (!sourceEl || !targetEl || !text) return false;
+
+      const from = sourceEl.getBoundingClientRect();
+      const to = targetEl.getBoundingClientRect();
+      if (!from.width || !from.height || !to.width || !to.height) return false;
+
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const scale = Math.min(1.05, Math.max(0.68, to.height / from.height));
+      const flightId = `${slotKey}-${Date.now()}-${Math.random()}`;
+
+      setFlyingWords((prev) => [
+        ...prev,
+        {
+          id: flightId,
+          slotKey,
+          text,
+          isArabic,
+          isHint,
+          from: {
+            left: from.left,
+            top: from.top,
+            width: from.width,
+            height: from.height,
+          },
+          dx,
+          dy,
+          scale,
+          launched: false,
+        },
+      ]);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setFlyingWords((prev) =>
+            prev.map((item) =>
+              item.id === flightId ? { ...item, launched: true } : item
+            )
+          );
+        });
+      });
+
+      registerTimer(() => {
+        setFlyingWords((prev) => prev.filter((item) => item.id !== flightId));
+      }, FLIGHT_DURATION_MS);
+
+      return true;
+    },
+    [registerTimer]
+  );
+
   const advanceCorrectStep = useCallback(
-    (isHint = false) => {
+    (isHint = false, sourceEl = null) => {
       const nextCombo = isHint ? combo : combo + 1;
       const gained = isHint
         ? 5
@@ -225,6 +314,14 @@ export default function Gameplay({
 
       if (mode === 'mushaf') {
         const currentItem = stageArabicItems[mushafCursor];
+        const didFly = launchFlyingWord({
+          slotKey: `mushaf:${stageIndex}:${mushafCursor}`,
+          text: currentItem?.word || targetWord,
+          isArabic: true,
+          isHint,
+          sourceEl,
+        });
+
         if (currentItem?.isLastInVerse) {
           const verseNum = currentItem.verseNumber;
           setRecitingVerseNumber(verseNum);
@@ -238,21 +335,35 @@ export default function Gameplay({
         }
 
         const nextCursor = mushafCursor + 1;
-        if (nextCursor < stageArabicItems.length) {
-          setMushafCursor(nextCursor);
-        } else if (stageIndex + 1 < stages.length) {
-          setMushafCursor(nextCursor);
-          setStageCleared(true);
-        } else {
-          setMushafCursor(nextCursor);
-          finishLevel(nextScore, lives, nextSessionCoins, {
-            skipWinSfx: Boolean(currentItem?.isLastInVerse),
-          });
+        setMushafCursor(nextCursor);
+        if (nextCursor >= stageArabicItems.length) {
+          const completeDelay = didFly ? FLIGHT_DURATION_MS : 0;
+          setIsFinishingStage(true);
+          if (stageIndex + 1 < stages.length) {
+            registerTimer(() => {
+              setIsFinishingStage(false);
+              setStageCleared(true);
+            }, completeDelay);
+          } else {
+            registerTimer(() => {
+              setIsFinishingStage(false);
+              finishLevel(nextScore, lives, nextSessionCoins, {
+                skipWinSfx: Boolean(currentItem?.isLastInVerse),
+              });
+            }, completeDelay);
+          }
         }
       } else {
         const wordsLen = currentTrVerse?.translationWords?.length || 0;
         const nextWordCursor = trWordCursor + 1;
         const isLastWordInVerse = nextWordCursor >= wordsLen;
+        const didFly = launchFlyingWord({
+          slotKey: `tr:${stageIndex}:${trVerseIndex}:${trWordCursor}`,
+          text: currentTrVerse?.translationWords?.[trWordCursor] || targetWord,
+          isArabic: false,
+          isHint,
+          sourceEl,
+        });
 
         if (isLastWordInVerse && currentTrVerse?.verseNumber) {
           const verseNum = currentTrVerse.verseNumber;
@@ -270,17 +381,32 @@ export default function Gameplay({
         if (nextWordCursor < wordsLen) {
           setTrWordCursor(nextWordCursor);
         } else if (trVerseIndex + 1 < (currentStage?.verses?.length || 0)) {
-          setTrVerseIndex(trVerseIndex + 1);
-          setTrWordCursor(0);
-          setLastHintIndex(null);
-        } else if (stageIndex + 1 < stages.length) {
           setTrWordCursor(nextWordCursor);
-          setStageCleared(true);
+          const verseDelay = didFly ? FLIGHT_DURATION_MS : 0;
+          setIsFinishingStage(true);
+          registerTimer(() => {
+            setIsFinishingStage(false);
+            setTrVerseIndex((idx) => idx + 1);
+            setTrWordCursor(0);
+            setLastHintIndex(null);
+          }, verseDelay);
         } else {
           setTrWordCursor(nextWordCursor);
-          finishLevel(nextScore, lives, nextSessionCoins, {
-            skipWinSfx: Boolean(isLastWordInVerse),
-          });
+          const completeDelay = didFly ? FLIGHT_DURATION_MS : 0;
+          setIsFinishingStage(true);
+          if (stageIndex + 1 < stages.length) {
+            registerTimer(() => {
+              setIsFinishingStage(false);
+              setStageCleared(true);
+            }, completeDelay);
+          } else {
+            registerTimer(() => {
+              setIsFinishingStage(false);
+              finishLevel(nextScore, lives, nextSessionCoins, {
+                skipWinSfx: Boolean(isLastWordInVerse),
+              });
+            }, completeDelay);
+          }
         }
       }
     },
@@ -292,6 +418,7 @@ export default function Gameplay({
       mushafCursor,
       trWordCursor,
       stageArabicItems,
+      targetWord,
       surah.id,
       stageIndex,
       stages.length,
@@ -300,14 +427,16 @@ export default function Gameplay({
       currentStage,
       lives,
       finishLevel,
+      launchFlyingWord,
+      registerTimer,
     ]
   );
 
-  const handleSelectChoice = (choice) => {
-    if (isWin || isGameOver || stageCleared || !targetWord) return;
+  const handleSelectChoice = (choice, sourceEl) => {
+    if (isWin || isGameOver || stageCleared || isFinishingStage || !targetWord) return;
 
     if (choice.text === targetWord) {
-      advanceCorrectStep(false);
+      advanceCorrectStep(false, sourceEl);
     } else {
       // Hening saat salah: cukup animasi getar merah tanpa SFX
       setCombo(0);
@@ -326,14 +455,20 @@ export default function Gameplay({
     }
   };
 
-  const handleUseHint = () => {
-    if (hintsLeft <= 0 || isWin || isGameOver || stageCleared || !targetWord) return;
+  const handleUseHint = (hintBtnEl) => {
+    if (hintsLeft <= 0 || isWin || isGameOver || stageCleared || isFinishingStage || !targetWord) {
+      return;
+    }
+    const buttons = wordBankGridRef.current?.querySelectorAll('[data-choice-text]') || [];
+    const matchedBtn =
+      Array.from(buttons).find((el) => el.dataset.choiceText === targetWord) || hintBtnEl;
     setHintsLeft((h) => h - 1);
-    advanceCorrectStep(true);
+    advanceCorrectStep(true, matchedBtn);
   };
 
   const handleNextStage = () => {
     audioManager.stopMurottal();
+    clearFlyingState();
     setRecitingVerseNumber(null);
     audioManager.playClick();
     setStageCleared(false);
@@ -374,8 +509,8 @@ export default function Gameplay({
   }, [stages.length, currentStage, mode, stageIndex, currentTrVerse, surahData, surah.versesCount]);
 
   return (
-    <div className="min-h-[100dvh] w-full bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 flex justify-center">
-      <div className="relative w-full max-w-[440px] h-[100dvh] flex flex-col overflow-hidden bg-sky-50/70 shadow-xl">
+    <div className="min-h-[100dvh] w-full bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 flex justify-center md:py-3 md:px-4">
+      <div className="relative w-full max-w-4xl h-[100dvh] md:h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden bg-sky-50/70 shadow-xl md:rounded-3xl md:border-2 md:border-sky-200/90">
         {/* Top Header */}
         <header className="px-3 pt-3 pb-2 bg-white/95 border-b-2 border-sky-200 shadow-sm shrink-0">
           <div className="flex items-center justify-between gap-2 mb-2">
@@ -582,16 +717,22 @@ export default function Gameplay({
                 onToggleGhostText={() => setGhostText((g) => !g)}
                 lastHintIndex={lastHintIndex}
                 recitingVerseNumber={recitingVerseNumber}
+                targetSlotRef={targetSlotRef}
+                inFlightKeys={inFlightKeys}
               />
             ) : (
               <TranslationBoard
                 surah={surah}
                 verse={currentTrVerse}
+                stageIndex={stageIndex}
+                verseIndex={trVerseIndex}
                 wordCursor={trWordCursor}
                 ghostText={ghostText}
                 onToggleGhostText={() => setGhostText((g) => !g)}
                 lastHintIndex={lastHintIndex}
                 recitingVerseNumber={recitingVerseNumber}
+                targetSlotRef={targetSlotRef}
+                inFlightKeys={inFlightKeys}
               />
             )}
 
@@ -621,7 +762,8 @@ export default function Gameplay({
                 hintsLeft={hintsLeft}
                 wrongChoiceId={wrongChoiceId}
                 highlightedHintId={null}
-                disabled={isWin || isGameOver}
+                disabled={isWin || isGameOver || isFinishingStage}
+                gridRef={wordBankGridRef}
                 onSelectChoice={handleSelectChoice}
                 onUseHint={handleUseHint}
               />
@@ -656,6 +798,45 @@ export default function Gameplay({
             onReplay={resetGameState}
             onBackToList={handleExit}
           />
+        )}
+
+        {/* Flying Word Overlay (animasi kotak berpindah ke posisi suratnya) */}
+        {flyingWords.length > 0 && (
+          <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+            {flyingWords.map((flight) => (
+              <div
+                key={flight.id}
+                dir={flight.isArabic ? 'rtl' : 'ltr'}
+                lang={flight.isArabic ? 'ar' : 'id'}
+                style={{
+                  left: flight.from.left,
+                  top: flight.from.top,
+                  width: flight.from.width,
+                  height: flight.from.height,
+                  transform: flight.launched
+                    ? `translate3d(${flight.dx}px, ${flight.dy}px, 0) scale(${flight.scale})`
+                    : 'translate3d(0px, 0px, 0) scale(1)',
+                  opacity: flight.launched ? 0.92 : 1,
+                  transition: `transform ${FLIGHT_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${FLIGHT_DURATION_MS}ms ease`,
+                }}
+                className={`fixed rounded-2xl border-2 border-b-[5px] px-3 py-1.5 flex items-center justify-center text-center shadow-lg ${
+                  flight.isHint
+                    ? 'bg-amber-100 border-amber-400 text-amber-900'
+                    : 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                }`}
+              >
+                <span
+                  className={
+                    flight.isArabic
+                      ? 'font-arabic text-[22px] sm:text-[24px] leading-[1.9] select-none'
+                      : 'font-extrabold text-sm leading-snug select-none break-words'
+                  }
+                >
+                  {flight.text}
+                </span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

@@ -12,6 +12,8 @@ export default function MushafBoard({
   onToggleGhostText,
   lastHintIndex,
   recitingVerseNumber,
+  targetSlotRef,
+  inFlightKeys,
 }) {
   const activeRef = useRef(null);
 
@@ -29,7 +31,7 @@ export default function MushafBoard({
   let runningIndex = 0;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 px-3 pt-2 pb-2">
+    <div className="flex-1 flex flex-col min-h-0 px-3 sm:px-5 pt-2 pb-2">
       {/* Toolbar kecil di atas mushaf */}
       <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
         <div className="flex items-center gap-1.5 min-w-0">
@@ -62,8 +64,8 @@ export default function MushafBoard({
       </div>
 
       {/* Halaman Mushaf */}
-      <div className="flex-1 min-h-0 overflow-y-auto rounded-3xl border-[3px] border-emerald-700/35 bg-[#fdfaf0] shadow-inner p-2">
-        <div className="mushaf-paper min-h-full rounded-2xl border border-emerald-600/30 p-3 sm:p-4">
+      <div className="flex-1 min-h-0 overflow-y-auto rounded-3xl border-[3px] border-emerald-700/35 bg-[#fdfaf0] shadow-inner p-2 sm:p-3">
+        <div className="mushaf-paper min-h-full rounded-2xl border border-emerald-600/30 p-3 sm:p-5 md:p-6">
           {/* Banner Hijau Nama Surat */}
           <div className="relative rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-700 text-white px-4 py-2 mb-3 border-2 border-amber-300/70 shadow-sm flex items-center justify-between">
             <div className="text-left">
@@ -112,13 +114,16 @@ export default function MushafBoard({
                     const isSolved = globalIdx < cursor;
                     const isTarget = globalIdx === cursor;
                     const wasHinted = lastHintIndex === globalIdx;
+                    const isFlying = inFlightKeys?.has(`mushaf:${stageIndex}:${globalIdx}`);
 
                     if (isSolved) {
                       return (
                         <span
                           key={`${verse.id}-${wIdx}`}
-                          className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-xl font-arabic text-[22px] sm:text-[25px] leading-[2.15] transition-all duration-300 ${
-                            isReciting
+                          className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-xl font-arabic text-[22px] sm:text-[26px] leading-[2.15] transition-all duration-300 ${
+                            isFlying
+                              ? 'opacity-0'
+                              : isReciting
                               ? 'bg-emerald-100/90 text-emerald-950 ring-1 ring-emerald-400/80 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
                               : wasHinted
                               ? 'bg-amber-100/90 text-amber-900 ring-1 ring-amber-300 animate-pop-in'
@@ -134,7 +139,10 @@ export default function MushafBoard({
                       return (
                         <span
                           key={`${verse.id}-${wIdx}`}
-                          ref={activeRef}
+                          ref={(el) => {
+                            activeRef.current = el;
+                            if (targetSlotRef) targetSlotRef.current = el;
+                          }}
                           className="inline-flex items-center justify-center min-w-[58px] min-h-[44px] px-2.5 py-0.5 rounded-xl bg-amber-200/95 border-2 border-amber-400 ring-2 ring-amber-300/60 shadow-sm font-arabic text-[21px] sm:text-[24px] leading-[2.1]"
                         >
                           {ghostText ? (

@@ -55,7 +55,7 @@ export default function SurahList({
     <SkyBackground showHills>
       <div className="flex-1 flex flex-col pb-8">
         {/* Sticky Top Header */}
-        <header className="sticky top-0 z-20 px-4 pt-3 pb-3 bg-sky-200/90 backdrop-blur-md border-b border-sky-300/60">
+        <header className="sticky top-0 z-20 px-4 pt-3 pb-3 bg-sky-200/90 backdrop-blur-md border-b border-sky-300/60 md:rounded-b-3xl">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             {/* Avatar Mini & Nama */}
             <button
@@ -147,7 +147,8 @@ export default function SurahList({
         </div>
 
         {/* 37 Surah Cards */}
-        <main className="px-4 space-y-2.5 flex-1">
+        <main className="px-4 flex-1 flex flex-col">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
           {sortedSurahs.map((surah) => {
             const prog = profile.surahProgress?.[surah.id];
             const stars = prog?.stars || 0;
@@ -228,9 +229,10 @@ export default function SurahList({
               </button>
             );
           })}
+          </div>
 
           {/* Reset Progress Button at Bottom */}
-          <div className="pt-4 pb-6 flex justify-center">
+          <div className="pt-6 pb-6 flex justify-center">
             <button
               type="button"
               onClick={() => {

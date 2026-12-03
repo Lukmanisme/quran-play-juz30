@@ -85,7 +85,7 @@ export default function LoginProfile({ profile, onSaveAndStart, onToggleSfx }) {
         {/* Customization Card */}
         <form
           onSubmit={handleSubmit}
-          className="bg-white/95 backdrop-blur-sm rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-lg p-4 space-y-4 mt-1"
+          className="w-full max-w-md mx-auto bg-white/95 backdrop-blur-sm rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-lg p-4 space-y-4 mt-1"
         >
           {/* Nama Panggilan */}
           <div>

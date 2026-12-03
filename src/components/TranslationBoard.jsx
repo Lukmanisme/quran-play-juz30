@@ -6,11 +6,15 @@ import audioManager from '../services/AudioManager.js';
 export default function TranslationBoard({
   surah,
   verse,
+  stageIndex,
+  verseIndex,
   wordCursor,
   ghostText,
   onToggleGhostText,
   lastHintIndex,
   recitingVerseNumber,
+  targetSlotRef,
+  inFlightKeys,
 }) {
   const activeRef = useRef(null);
 
@@ -27,7 +31,7 @@ export default function TranslationBoard({
   if (!verse) return null;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 px-3 pt-2 pb-2">
+    <div className="flex-1 flex flex-col min-h-0 px-3 sm:px-5 pt-2 pb-2">
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
         <div className="flex items-center gap-1.5 min-w-0">
@@ -99,15 +103,18 @@ export default function TranslationBoard({
               const isSolved = idx < wordCursor;
               const isTarget = idx === wordCursor;
               const wasHinted = lastHintIndex === idx;
+              const isFlying = inFlightKeys?.has(`tr:${stageIndex}:${verseIndex}:${idx}`);
 
               if (isSolved) {
                 return (
                   <span
                     key={`${verse.id}-tr-${idx}`}
-                    className={`inline-flex items-center px-3 py-1.5 rounded-xl font-extrabold text-sm border-2 animate-pop-in ${
-                      wasHinted
-                        ? 'bg-amber-100 border-amber-300 text-amber-900'
-                        : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                    className={`inline-flex items-center px-3 py-1.5 rounded-xl font-extrabold text-sm border-2 transition-opacity ${
+                      isFlying
+                        ? 'opacity-0 border-transparent'
+                        : wasHinted
+                        ? 'bg-amber-100 border-amber-300 text-amber-900 animate-pop-in'
+                        : 'bg-emerald-50 border-emerald-300 text-emerald-800 animate-pop-in'
                     }`}
                   >
                     {word}
@@ -119,7 +126,10 @@ export default function TranslationBoard({
                 return (
                   <span
                     key={`${verse.id}-tr-${idx}`}
-                    ref={activeRef}
+                    ref={(el) => {
+                      activeRef.current = el;
+                      if (targetSlotRef) targetSlotRef.current = el;
+                    }}
                     className="inline-flex items-center justify-center min-w-[68px] px-3 py-1.5 rounded-xl bg-amber-200 border-2 border-amber-400 ring-2 ring-amber-300/70 font-extrabold text-sm"
                   >
                     {ghostText ? (
