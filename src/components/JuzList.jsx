@@ -4,6 +4,7 @@ import SkyBackground from './SkyBackground.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import { JUZS } from '../data/juzMeta.js';
 import { getSurah } from '../data/quranIndex.js';
+import { getJuzProgress } from '../data/progressHelper.js';
 import { ENABLED_JUZ } from '../config.js';
 import audioManager from '../services/AudioManager.js';
 import { ConfirmResetModal } from './Modals.jsx';
@@ -34,31 +35,17 @@ export default function JuzList({
     let maxStars = 0;
 
     for (const juz of JUZS) {
-      let completedSegs = 0;
-      let juzStars = 0;
-      for (const seg of juz.segments) {
-        const stars = profile.surahProgress?.[seg.surahId]?.stars || 0;
-        if (stars > 0) completedSegs += 1;
-        juzStars += stars;
-      }
-      const totalSegs = juz.segments.length;
-      const pct = totalSegs > 0 ? Math.round((completedSegs / totalSegs) * 100) : 0;
-      const isDone = totalSegs > 0 && completedSegs === totalSegs;
-      if (isDone) completedJuzCount += 1;
+      const prog = getJuzProgress(juz.juz, profile);
+      if (prog.isComplete) completedJuzCount += 1;
       if (enabledSet.has(juz.juz)) {
-        totalStars += juzStars;
-        maxStars += totalSegs * 3;
+        totalStars += prog.totalStars;
+        maxStars += prog.maxStars;
       }
-      stats.set(juz.juz, {
-        completedSegs,
-        totalSegs,
-        pct,
-        isDone,
-      });
+      stats.set(juz.juz, prog);
     }
 
     return { stats, completedJuzCount, totalStars, maxStars };
-  }, [profile.surahProgress, enabledSet]);
+  }, [profile, enabledSet]);
 
   const overallPct = Math.round((juzProgressStats.completedJuzCount / JUZS.length) * 100);
 
@@ -120,10 +107,10 @@ export default function JuzList({
                 ? `${firstSurah.nameSimple} ${firstSeg.fromVerse}`
                 : juz.firstVerseKey;
               const prog = juzProgressStats.stats.get(juz.juz) || {
-                completedSegs: 0,
-                totalSegs: juz.segments.length,
+                doneStages: 0,
+                totalStages: 1,
                 pct: 0,
-                isDone: false,
+                isComplete: false,
               };
 
               return (
@@ -139,7 +126,7 @@ export default function JuzList({
                   className={`w-full text-left rounded-2xl p-3 border-2 border-b-[5px] shadow-sm transition flex flex-col gap-2 ${
                     !isEnabled
                       ? 'bg-slate-100/85 border-slate-200 opacity-70 cursor-not-allowed'
-                      : prog.isDone
+                      : prog.isComplete
                       ? 'btn-3d bg-emerald-50/95 border-emerald-300 hover:bg-white'
                       : isJuz30
                       ? 'btn-3d bg-white border-emerald-400 hover:bg-emerald-50/40 ring-2 ring-emerald-200/70'
@@ -152,7 +139,7 @@ export default function JuzList({
                         className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-base shrink-0 border-2 ${
                           !isEnabled
                             ? 'bg-slate-200 text-slate-500 border-slate-300'
-                            : prog.isDone
+                            : prog.isComplete
                             ? 'bg-emerald-500 text-white border-emerald-600'
                             : isJuz30
                             ? 'bg-emerald-500 text-white border-emerald-600'
@@ -180,7 +167,7 @@ export default function JuzList({
                           )}
                         </div>
                         <p className="text-xs font-bold text-slate-500 truncate">
-                          {startLabel} • {juz.segments.length} surat • {juz.versesCount} ayat
+                          {startLabel} • {juz.segments.length} bagian • {juz.versesCount} ayat
                         </p>
                       </div>
                     </div>
@@ -189,7 +176,7 @@ export default function JuzList({
                       <div className="shrink-0 text-right">
                         <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                           <BookOpen className="w-3 h-3" />
-                          {prog.completedSegs}/{prog.totalSegs}
+                          {prog.doneStages}/{prog.totalStages}
                         </span>
                       </div>
                     )}

@@ -10,6 +10,7 @@ import {
 import SkyBackground from './SkyBackground.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import { getSegmentsInJuz } from '../data/quranIndex.js';
+import { getJuzProgress, getSegmentProgress } from '../data/progressHelper.js';
 import { FALLBACK_SURAHS } from '../data/fallbackSurahs.js';
 import { StorageService } from '../services/StorageService.js';
 import audioManager from '../services/AudioManager.js';
@@ -38,21 +39,7 @@ export default function SurahList({
       : list.sort((a, b) => a.surah.id - b.surah.id);
   }, [segments, profile.sortOrder]);
 
-  const completedCount = useMemo(() => {
-    return segments.filter((seg) => (profile.surahProgress?.[seg.surah.id]?.stars || 0) > 0)
-      .length;
-  }, [segments, profile.surahProgress]);
-
-  const totalStars = useMemo(() => {
-    return segments.reduce(
-      (sum, seg) => sum + (profile.surahProgress?.[seg.surah.id]?.stars || 0),
-      0
-    );
-  }, [segments, profile.surahProgress]);
-
-  const progressPct = segments.length
-    ? Math.round((completedCount / segments.length) * 100)
-    : 0;
+  const juzProg = useMemo(() => getJuzProgress(juz, profile), [juz, profile]);
 
   const sortLabel = useMemo(() => {
     if (sortedSegments.length < 2) return profile.sortOrder === 'desc' ? 'Turun' : 'Naik';
@@ -66,7 +53,7 @@ export default function SurahList({
       <div className="flex-1 flex flex-col pb-8">
         <PlayerHeader
           profile={profile}
-          subtitle={`★ ${totalStars}/${segments.length * 3} Bintang`}
+          subtitle={`★ ${juzProg.totalStars}/${juzProg.maxStars} Bintang`}
           onEditProfile={onEditProfile}
           onToggleSfx={onToggleSfx}
         >
@@ -74,13 +61,13 @@ export default function SurahList({
             <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
               <span className="text-slate-700">Progres Juz {juz}</span>
               <span className="text-emerald-600">
-                {completedCount}/{segments.length} Surat Selesai
+                {juzProg.doneStages}/{juzProg.totalStages} Stage Selesai
               </span>
             </div>
             <div className="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden p-0.5">
               <div
                 className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full transition-all duration-500"
-                style={{ width: `${Math.max(progressPct, completedCount > 0 ? 5 : 0)}%` }}
+                style={{ width: `${Math.max(juzProg.pct, juzProg.doneStages > 0 ? 5 : 0)}%` }}
               />
             </div>
           </div>
@@ -101,7 +88,7 @@ export default function SurahList({
               <span>Semua Juz</span>
             </button>
             <h2 className="text-base font-black text-slate-800">
-              Juz {juz} • {segments.length} Surat
+              Juz {juz} • {segments.length} Bagian
             </h2>
           </div>
 
@@ -123,10 +110,10 @@ export default function SurahList({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
             {sortedSegments.map((seg) => {
               const { surah, fromVerse, toVerse, isPartial } = seg;
-              const prog = profile.surahProgress?.[surah.id];
-              const stars = prog?.stars || 0;
+              const segProg = getSegmentProgress(seg, profile);
               const isCached = cachedIds.has(surah.id);
               const hasFallback = Boolean(FALLBACK_SURAHS[String(surah.id)]);
+              const stageBadge = `${segProg.doneStages}/${segProg.totalStages} stage`;
 
               return (
                 <button
@@ -142,15 +129,17 @@ export default function SurahList({
                     });
                   }}
                   className={`btn-3d w-full text-left rounded-2xl p-3 border-2 border-b-[5px] shadow-sm transition flex items-center justify-between gap-3 ${
-                    stars > 0
+                    segProg.isComplete
                       ? 'bg-emerald-50/95 border-emerald-300 hover:bg-white'
+                      : segProg.doneStages > 0
+                      ? 'bg-sky-50/90 border-sky-300 hover:bg-white'
                       : 'bg-white/95 border-sky-200 hover:border-sky-300 hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 border-2 ${
-                        stars > 0
+                        segProg.isComplete
                           ? 'bg-emerald-500 text-white border-emerald-600'
                           : 'bg-sky-100 text-sky-800 border-sky-200'
                       }`}
@@ -176,10 +165,10 @@ export default function SurahList({
                         ) : null}
                       </div>
                       <p className="text-xs font-bold text-slate-500 truncate">
-                        {surah.meaningId} •{' '}
                         {isPartial
                           ? `Ayat ${fromVerse}–${toVerse}`
-                          : `${surah.versesCount} Ayat`}
+                          : surah.meaningId}{' '}
+                        • {stageBadge}
                       </p>
                     </div>
                   </div>
@@ -197,7 +186,7 @@ export default function SurahList({
                         <Star
                           key={idx}
                           className={`w-4 h-4 ${
-                            idx <= stars
+                            idx <= segProg.displayStars
                               ? 'text-amber-400 fill-amber-400'
                               : 'text-slate-300 fill-slate-200'
                           }`}

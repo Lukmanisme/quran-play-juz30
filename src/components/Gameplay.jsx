@@ -7,7 +7,6 @@ import {
   Flame,
   Loader2,
   WifiOff,
-  ChevronRight,
   BookOpenCheck,
   Languages,
   Volume2,
@@ -31,24 +30,34 @@ const FLIGHT_DURATION_MS = 280;
 export default function Gameplay({
   profile,
   segment,
+  startStageIndex = null,
   hasNextSegment,
   nextJuz,
   onToggleSfx,
   onExit,
-  onCompleteSurah,
+  onRegisterSegmentStages,
+  onCompleteStage,
   onNextSegment,
   onNextJuz,
 }) {
   const surah = useMemo(() => getSurah(segment.surahId), [segment.surahId]);
+  const isPartialSegment = useMemo(
+    () =>
+      Boolean(
+        surah &&
+          (Number(segment.fromVerse) !== 1 ||
+            Number(segment.toVerse) !== surah.versesCount)
+      ),
+    [surah, segment.fromVerse, segment.toVerse]
+  );
+
   const [mode, setMode] = useState('mushaf'); // 'mushaf' | 'translation'
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [surahData, setSurahData] = useState(null);
 
   const [stageIndex, setStageIndex] = useState(0);
-  // Untuk mode 'mushaf': cursor menunjuk index kata dalam stage saat ini
   const [mushafCursor, setMushafCursor] = useState(0);
-  // Untuk mode 'translation': verseIndex dalam stage + wordCursor dalam ayat tersebut
   const [trVerseIndex, setTrVerseIndex] = useState(0);
   const [trWordCursor, setTrWordCursor] = useState(0);
 
@@ -63,7 +72,6 @@ export default function Gameplay({
   const [lastHintIndex, setLastHintIndex] = useState(null);
   const [recitingVerseNumber, setRecitingVerseNumber] = useState(null);
   const [floatingPoints, setFloatingPoints] = useState(null);
-  const [stageCleared, setStageCleared] = useState(false);
   const [isFinishingStage, setIsFinishingStage] = useState(false);
   const [isWin, setIsWin] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
@@ -73,6 +81,16 @@ export default function Gameplay({
   const wordBankGridRef = useRef(null);
   const timersRef = useRef([]);
   const lastChoicesRef = useRef([]);
+  const stageProgressRef = useRef(profile.stageProgress || {});
+  const onRegisterRef = useRef(onRegisterSegmentStages);
+
+  useEffect(() => {
+    stageProgressRef.current = profile.stageProgress || {};
+  }, [profile.stageProgress]);
+
+  useEffect(() => {
+    onRegisterRef.current = onRegisterSegmentStages;
+  }, [onRegisterSegmentStages]);
 
   const registerTimer = useCallback((fn, delay) => {
     const id = setTimeout(() => {
@@ -104,46 +122,70 @@ export default function Gameplay({
     }
   }, [profile.sfxEnabled]);
 
-  const resetGameState = useCallback(() => {
-    audioManager.stopMurottal();
-    clearFlyingState();
-    setRecitingVerseNumber(null);
-    setStageIndex(0);
-    setMushafCursor(0);
-    setTrVerseIndex(0);
-    setTrWordCursor(0);
-    setLives(MAX_LIVES);
-    setScore(0);
-    setSessionCoins(0);
-    setCombo(0);
-    setHintsLeft(MAX_HINTS);
-    setWrongChoiceId(null);
-    setLastHintIndex(null);
-    setFloatingPoints(null);
-    setStageCleared(false);
-    setIsWin(false);
-    setIsGameOver(false);
-  }, [clearFlyingState]);
+  const resetStageState = useCallback(
+    (targetIdx) => {
+      audioManager.stopMurottal();
+      clearFlyingState();
+      setRecitingVerseNumber(null);
+      if (typeof targetIdx === 'number') {
+        setStageIndex(targetIdx);
+      }
+      setMushafCursor(0);
+      setTrVerseIndex(0);
+      setTrWordCursor(0);
+      setLives(MAX_LIVES);
+      setScore(0);
+      setSessionCoins(0);
+      setCombo(0);
+      setHintsLeft(MAX_HINTS);
+      setWrongChoiceId(null);
+      setLastHintIndex(null);
+      setFloatingPoints(null);
+      setIsWin(false);
+      setIsGameOver(false);
+    },
+    [clearFlyingState]
+  );
 
-  const loadSurahContent = useCallback(async () => {
+  const loadSegmentContent = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
-      const data = await QuranService.fetchSurah(surah.id);
+      const data = await QuranService.fetchSegment(segment);
+      const computedStages = buildSurahStages(data.verses || [], 10);
+      onRegisterRef.current?.(
+        segment,
+        computedStages.map((s) => s.stageId)
+      );
+
+      let initialIdx = 0;
+      if (
+        typeof startStageIndex === 'number' &&
+        startStageIndex >= 0 &&
+        startStageIndex < computedStages.length
+      ) {
+        initialIdx = startStageIndex;
+      } else {
+        const progressMap = stageProgressRef.current;
+        const firstIncomplete = computedStages.findIndex(
+          (s) => (progressMap?.[s.stageId]?.stars || 0) === 0
+        );
+        initialIdx = firstIncomplete !== -1 ? firstIncomplete : 0;
+      }
+
       setSurahData(data);
-      resetGameState();
+      resetStageState(initialIdx);
     } catch (err) {
       setLoadError(err?.message || 'Gagal memuat data surat.');
     } finally {
       setLoading(false);
     }
-  }, [surah.id, resetGameState]);
+  }, [segment, startStageIndex, resetStageState]);
 
   useEffect(() => {
-    loadSurahContent();
-  }, [loadSurahContent]);
+    loadSegmentContent();
+  }, [loadSegmentContent]);
 
-  // Stages (per halaman mushaf / max 10 ayat)
   const stages = useMemo(() => {
     if (!surahData?.verses) return [];
     return buildSurahStages(surahData.verses, 10);
@@ -151,18 +193,25 @@ export default function Gameplay({
 
   const currentStage = stages[stageIndex] || null;
 
-  // Pool seluruh kata di surat ini untuk distractor
-  const allArabicWords = useMemo(() => {
-    if (!surahData?.verses) return [];
-    return surahData.verses.flatMap((v) => v.arabicWords);
-  }, [surahData]);
+  // Pool kata pengecoh dari stage aktif + 1 stage tetangga sebelum & sesudah
+  const nearbyArabicWords = useMemo(() => {
+    if (!stages.length) return [];
+    const from = Math.max(0, stageIndex - 1);
+    const to = Math.min(stages.length, stageIndex + 2);
+    return stages
+      .slice(from, to)
+      .flatMap((st) => st.verses.flatMap((v) => v.arabicWords));
+  }, [stages, stageIndex]);
 
-  const allTranslationWords = useMemo(() => {
-    if (!surahData?.verses) return [];
-    return surahData.verses.flatMap((v) => v.translationWords);
-  }, [surahData]);
+  const nearbyTranslationWords = useMemo(() => {
+    if (!stages.length) return [];
+    const from = Math.max(0, stageIndex - 1);
+    const to = Math.min(stages.length, stageIndex + 2);
+    return stages
+      .slice(from, to)
+      .flatMap((st) => st.verses.flatMap((v) => v.translationWords));
+  }, [stages, stageIndex]);
 
-  // Token stage beserta audio_url dan penanda kata terakhir ayat untuk mode mushaf
   const stageArabicItems = useMemo(() => {
     if (!currentStage) return [];
     return currentStage.verses.flatMap((v) =>
@@ -175,10 +224,8 @@ export default function Gameplay({
     );
   }, [currentStage]);
 
-  // Ayat aktif untuk mode terjemahan
   const currentTrVerse = currentStage?.verses?.[trVerseIndex] || null;
 
-  // Kata target saat ini
   const targetWord = useMemo(() => {
     if (!currentStage) return null;
     if (mode === 'mushaf') {
@@ -187,10 +234,9 @@ export default function Gameplay({
     return currentTrVerse?.translationWords?.[trWordCursor] ?? null;
   }, [mode, currentStage, stageArabicItems, mushafCursor, currentTrVerse, trWordCursor]);
 
-  // 6 pilihan kata acak setiap kali targetWord / posisi berubah
   const choices = useMemo(() => {
     if (!targetWord) return isFinishingStage ? lastChoicesRef.current : [];
-    const pool = mode === 'mushaf' ? allArabicWords : allTranslationWords;
+    const pool = mode === 'mushaf' ? nearbyArabicWords : nearbyTranslationWords;
     const nextChoices = buildWordChoices(targetWord, pool, mode);
     lastChoicesRef.current = nextChoices;
     return nextChoices;
@@ -203,8 +249,8 @@ export default function Gameplay({
     mushafCursor,
     trVerseIndex,
     trWordCursor,
-    allArabicWords,
-    allTranslationWords,
+    nearbyArabicWords,
+    nearbyTranslationWords,
   ]);
 
   const triggerFloatingScore = (points, currentCombo) => {
@@ -215,25 +261,32 @@ export default function Gameplay({
     });
   };
 
-  const finishLevel = useCallback(
+  const finishStage = useCallback(
     (finalScore, finalLives, currentSessionCoins, { skipWinSfx = false } = {}) => {
+      if (!currentStage) return;
       const stars = finalLives >= 5 ? 3 : finalLives >= 3 ? 2 : 1;
       const bonusCoins = stars * 15 + Math.floor(finalScore / 20);
       const totalEarned = currentSessionCoins + bonusCoins;
 
       setIsWin(true);
       if (!skipWinSfx) {
-        audioManager.playWin();
+        if (stageIndex + 1 < stages.length) {
+          audioManager.playStageClear();
+        } else {
+          audioManager.playWin();
+        }
       }
-      onCompleteSurah({
+      onCompleteStage?.({
+        stageId: currentStage.stageId,
         surahId: surah.id,
+        juz: segment.juz,
         stars,
         score: finalScore,
         earnedCoins: totalEarned,
         mode,
       });
     },
-    [surah.id, mode, onCompleteSurah]
+    [currentStage, stageIndex, stages.length, surah.id, segment.juz, mode, onCompleteStage]
   );
 
   const inFlightKeys = useMemo(
@@ -343,19 +396,12 @@ export default function Gameplay({
         if (nextCursor >= stageArabicItems.length) {
           const completeDelay = didFly ? FLIGHT_DURATION_MS : 0;
           setIsFinishingStage(true);
-          if (stageIndex + 1 < stages.length) {
-            registerTimer(() => {
-              setIsFinishingStage(false);
-              setStageCleared(true);
-            }, completeDelay);
-          } else {
-            registerTimer(() => {
-              setIsFinishingStage(false);
-              finishLevel(nextScore, lives, nextSessionCoins, {
-                skipWinSfx: Boolean(currentItem?.isLastInVerse),
-              });
-            }, completeDelay);
-          }
+          registerTimer(() => {
+            setIsFinishingStage(false);
+            finishStage(nextScore, lives, nextSessionCoins, {
+              skipWinSfx: Boolean(currentItem?.isLastInVerse),
+            });
+          }, completeDelay);
         }
       } else {
         const wordsLen = currentTrVerse?.translationWords?.length || 0;
@@ -398,19 +444,12 @@ export default function Gameplay({
           setTrWordCursor(nextWordCursor);
           const completeDelay = didFly ? FLIGHT_DURATION_MS : 0;
           setIsFinishingStage(true);
-          if (stageIndex + 1 < stages.length) {
-            registerTimer(() => {
-              setIsFinishingStage(false);
-              setStageCleared(true);
-            }, completeDelay);
-          } else {
-            registerTimer(() => {
-              setIsFinishingStage(false);
-              finishLevel(nextScore, lives, nextSessionCoins, {
-                skipWinSfx: Boolean(isLastWordInVerse),
-              });
-            }, completeDelay);
-          }
+          registerTimer(() => {
+            setIsFinishingStage(false);
+            finishStage(nextScore, lives, nextSessionCoins, {
+              skipWinSfx: Boolean(isLastWordInVerse),
+            });
+          }, completeDelay);
         }
       }
     },
@@ -425,19 +464,18 @@ export default function Gameplay({
       targetWord,
       surah.id,
       stageIndex,
-      stages.length,
       currentTrVerse,
       trVerseIndex,
       currentStage,
       lives,
-      finishLevel,
+      finishStage,
       launchFlyingWord,
       registerTimer,
     ]
   );
 
   const handleSelectChoice = (choice, sourceEl) => {
-    if (isWin || isGameOver || stageCleared || isFinishingStage || !targetWord) return;
+    if (isWin || isGameOver || isFinishingStage || !targetWord) return;
 
     if (choice.text === targetWord) {
       advanceCorrectStep(false, sourceEl);
@@ -454,13 +492,14 @@ export default function Gameplay({
       if (nextLives <= 0) {
         audioManager.stopMurottal();
         setRecitingVerseNumber(null);
+        audioManager.playGameOver();
         setIsGameOver(true);
       }
     }
   };
 
   const handleUseHint = (hintBtnEl) => {
-    if (hintsLeft <= 0 || isWin || isGameOver || stageCleared || isFinishingStage || !targetWord) {
+    if (hintsLeft <= 0 || isWin || isGameOver || isFinishingStage || !targetWord) {
       return;
     }
     const buttons = wordBankGridRef.current?.querySelectorAll('[data-choice-text]') || [];
@@ -471,25 +510,15 @@ export default function Gameplay({
   };
 
   const handleNextStage = () => {
-    audioManager.stopMurottal();
-    clearFlyingState();
-    setRecitingVerseNumber(null);
-    audioManager.playClick();
-    setStageCleared(false);
-    setStageIndex((idx) => idx + 1);
-    setMushafCursor(0);
-    setTrVerseIndex(0);
-    setTrWordCursor(0);
-    setLastHintIndex(null);
+    if (stageIndex + 1 >= stages.length) return;
+    resetStageState(stageIndex + 1);
   };
 
   const handleToggleMode = (nextMode) => {
     if (nextMode === mode) return;
-    audioManager.stopMurottal();
-    setRecitingVerseNumber(null);
     audioManager.playClick();
     setMode(nextMode);
-    resetGameState();
+    resetStageState(stageIndex);
   };
 
   const handleExit = () => {
@@ -499,18 +528,17 @@ export default function Gameplay({
     onExit();
   };
 
-  // Hitung progres keseluruhan ayat/bagian
   const earnedStars = lives >= 5 ? 3 : lives >= 3 ? 2 : 1;
   const totalBonusPreview = earnedStars * 15 + Math.floor(score / 20) + sessionCoins;
 
   const progressLabel = useMemo(() => {
     if (!stages.length || !currentStage) return '';
     if (mode === 'mushaf') {
-      return `Bagian ${stageIndex + 1}/${stages.length} • Hal. ${currentStage.pageNumber}`;
+      return `Stage ${stageIndex + 1}/${stages.length} • Hal. ${currentStage.pageNumber} (Ayat ${currentStage.startVerse}–${currentStage.endVerse})`;
     }
     const verse = currentTrVerse || currentStage.verses[0];
-    return `Ayat ${verse?.verseNumber}/${surahData?.verses?.length || surah.versesCount}`;
-  }, [stages.length, currentStage, mode, stageIndex, currentTrVerse, surahData, surah.versesCount]);
+    return `Stage ${stageIndex + 1}/${stages.length} • Ayat ${verse?.verseNumber}`;
+  }, [stages.length, currentStage, mode, stageIndex, currentTrVerse]);
 
   return (
     <div className="min-h-[100dvh] w-full bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 flex justify-center md:py-3 md:px-4">
@@ -518,7 +546,6 @@ export default function Gameplay({
         {/* Top Header */}
         <header className="px-3 pt-3 pb-2 bg-white/95 border-b-2 border-sky-200 shadow-sm shrink-0">
           <div className="flex items-center justify-between gap-2 mb-2">
-            {/* Keluar (X) */}
             <button
               type="button"
               onClick={handleExit}
@@ -528,7 +555,6 @@ export default function Gameplay({
               <X className="w-5 h-5" strokeWidth={2.5} />
             </button>
 
-            {/* Nama Surat Latin & Arab + Indikator Progres */}
             <div className="text-center min-w-0 flex-1">
               <div className="flex items-center justify-center gap-1.5">
                 <span className="font-black text-slate-800 text-sm sm:text-base truncate">
@@ -545,7 +571,6 @@ export default function Gameplay({
               )}
             </div>
 
-            {/* Toggle Mode Permainan */}
             <div className="inline-flex bg-sky-100 p-0.5 rounded-xl border border-sky-200 shrink-0">
               <button
                 type="button"
@@ -576,9 +601,8 @@ export default function Gameplay({
             </div>
           </div>
 
-          {/* Status Bar: 5 Nyawa, Skor & Koin, Reset Surat */}
-          <div className="flex items-center justify-between gap-2 pt-1">
-            {/* 5 Nyawa Hati Merah */}
+          {/* Status Bar */}
+          <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
             <div className="flex items-center gap-0.5" aria-label={`Nyawa tersisa ${lives}`}>
               {Array.from({ length: MAX_LIVES }, (_, idx) => {
                 const alive = idx < lives;
@@ -595,21 +619,19 @@ export default function Gameplay({
               })}
             </div>
 
-            {/* Skor & Koin */}
-            <div className="relative flex items-center gap-2">
-              <div className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+            <div className="relative flex items-center gap-1.5">
+              <div className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                 <span className="text-[11px] font-extrabold text-emerald-700">Skor</span>
                 <span className="text-xs font-black text-emerald-900">{score}</span>
               </div>
 
-              <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+              <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
                 <Coins className="w-3.5 h-3.5 text-amber-500" />
                 <span className="text-xs font-black text-amber-800">
                   {(profile.coins || 0) + sessionCoins}
                 </span>
               </div>
 
-              {/* Floating +10 / +20 feedback */}
               {floatingPoints && (
                 <span
                   key={floatingPoints.id}
@@ -620,8 +642,28 @@ export default function Gameplay({
               )}
             </div>
 
-            {/* Toggle Sound/Mute + Tombol Reset Surat */}
             <div className="flex items-center gap-1.5 shrink-0">
+              {stages.length > 1 && (
+                <select
+                  aria-label="Pilih stage"
+                  value={stageIndex}
+                  onChange={(e) => {
+                    audioManager.playClick();
+                    resetStageState(Number(e.target.value));
+                  }}
+                  className="bg-sky-50 border border-sky-300 rounded-xl px-2 py-1 text-[11px] font-extrabold text-sky-900 focus:outline-none focus:border-emerald-400"
+                >
+                  {stages.map((st, idx) => {
+                    const done = (profile.stageProgress?.[st.stageId]?.stars || 0) > 0;
+                    return (
+                      <option key={st.stageId} value={idx}>
+                        {done ? '✓ ' : ''}Stg {idx + 1} ({st.startVerse}–{st.endVerse})
+                      </option>
+                    );
+                  })}
+                </select>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -642,10 +684,10 @@ export default function Gameplay({
               <button
                 type="button"
                 onClick={() => {
-                  resetGameState();
                   audioManager.playClick();
+                  resetStageState(stageIndex);
                 }}
-                title="Reset surat dari awal"
+                title="Ulangi stage ini dari awal"
                 className="btn-3d inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 border-b-2 text-[11px] font-extrabold text-slate-700"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -680,9 +722,9 @@ export default function Gameplay({
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
             <Loader2 className="w-10 h-10 text-emerald-500 animate-spin mb-3" />
-            <p className="font-black text-slate-700">Memuat Surat {surah.nameSimple}...</p>
+            <p className="font-black text-slate-700">Memuat {surah.nameSimple}...</p>
             <p className="text-xs font-bold text-slate-500 mt-1">
-              Menyiapkan ayat per kata & terjemahan Kemenag RI
+              Menyiapkan ayat per kata &amp; terjemahan Kemenag RI
             </p>
           </div>
         ) : loadError ? (
@@ -695,7 +737,7 @@ export default function Gameplay({
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={loadSurahContent}
+                onClick={loadSegmentContent}
                 className="btn-3d px-4 py-2.5 rounded-2xl bg-emerald-500 text-white font-black text-sm border-2 border-emerald-600 border-b-4"
               >
                 Coba Lagi
@@ -740,62 +782,54 @@ export default function Gameplay({
               />
             )}
 
-            {/* Stage Clear Banner vs Word Bank */}
-            {stageCleared ? (
-              <div className="bg-white border-t-2 border-emerald-300 rounded-t-3xl p-4 text-center shadow-lg animate-pop-in">
-                <p className="text-base font-black text-emerald-700">
-                  Bagian {stageIndex + 1} dari {stages.length} Selesai! 🎉
-                </p>
-                <p className="text-xs font-bold text-slate-500 mt-0.5 mb-3">
-                  Lanjut ke halaman/bagian berikutnya (Ayat{' '}
-                  {stages[stageIndex + 1].startVerse}–{stages[stageIndex + 1].endVerse})
-                </p>
-                <button
-                  type="button"
-                  onClick={handleNextStage}
-                  className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-1.5"
-                >
-                  <span>Lanjut Bagian Berikutnya</span>
-                  <ChevronRight className="w-5 h-5" strokeWidth={3} />
-                </button>
-              </div>
-            ) : (
-              <WordBank
-                choices={choices}
-                mode={mode}
-                hintsLeft={hintsLeft}
-                wrongChoiceId={wrongChoiceId}
-                highlightedHintId={null}
-                disabled={isWin || isGameOver || isFinishingStage}
-                gridRef={wordBankGridRef}
-                onSelectChoice={handleSelectChoice}
-                onUseHint={handleUseHint}
-              />
-            )}
+            <WordBank
+              choices={choices}
+              mode={mode}
+              hintsLeft={hintsLeft}
+              wrongChoiceId={wrongChoiceId}
+              highlightedHintId={null}
+              disabled={isWin || isGameOver || isFinishingStage}
+              gridRef={wordBankGridRef}
+              onSelectChoice={handleSelectChoice}
+              onUseHint={handleUseHint}
+            />
           </>
         ) : null}
 
-        {/* Popup Kemenangan */}
-        {isWin && (
+        {/* Popup Stage / Level Selesai */}
+        {isWin && currentStage && (
           <LevelCompleteModal
             profile={profile}
             surah={surah}
+            stageInfo={{
+              stageNumber: stageIndex + 1,
+              totalStages: stages.length,
+              startVerse: currentStage.startVerse,
+              endVerse: currentStage.endVerse,
+            }}
+            isPartialSegment={isPartialSegment}
+            segmentRange={{
+              fromVerse: segment.fromVerse,
+              toVerse: segment.toVerse,
+            }}
             stars={earnedStars}
             score={score}
             earnedCoins={totalBonusPreview}
+            hasNextStage={stageIndex + 1 < stages.length}
             hasNextSurah={hasNextSegment}
             nextJuz={nextJuz}
+            onNextStage={handleNextStage}
             onNextSurah={() => {
               audioManager.stopMurottal();
               setRecitingVerseNumber(null);
-              onNextSegment();
+              onNextSegment?.();
             }}
             onNextJuz={() => {
               audioManager.stopMurottal();
               setRecitingVerseNumber(null);
               onNextJuz?.();
             }}
-            onReplay={resetGameState}
+            onReplay={() => resetStageState(stageIndex)}
             onBackToList={handleExit}
           />
         )}
@@ -805,12 +839,21 @@ export default function Gameplay({
           <GameOverModal
             profile={profile}
             surah={surah}
-            onReplay={resetGameState}
+            stageInfo={
+              currentStage
+                ? {
+                    stageNumber: stageIndex + 1,
+                    startVerse: currentStage.startVerse,
+                    endVerse: currentStage.endVerse,
+                  }
+                : null
+            }
+            onReplay={() => resetStageState(stageIndex)}
             onBackToList={handleExit}
           />
         )}
 
-        {/* Flying Word Overlay (animasi kotak berpindah ke posisi suratnya) */}
+        {/* Flying Word Overlay */}
         {flyingWords.length > 0 && (
           <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
             {flyingWords.map((flight) => (

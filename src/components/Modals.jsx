@@ -24,11 +24,16 @@ const CONFETTI_COLORS = [
 export function LevelCompleteModal({
   profile,
   surah,
+  stageInfo = null,
+  isPartialSegment = false,
+  segmentRange = null,
   stars,
   score,
   earnedCoins,
-  hasNextSurah,
+  hasNextStage = false,
+  hasNextSurah = false,
   nextJuz = null,
+  onNextStage,
   onNextSurah,
   onNextJuz,
   onReplay,
@@ -46,6 +51,19 @@ export function LevelCompleteModal({
       })),
     []
   );
+
+  const isFinalStage = !hasNextStage;
+  const badgeText = !isFinalStage
+    ? 'STAGE SELESAI!'
+    : isPartialSegment
+    ? 'BAGIAN SELESAI!'
+    : 'SURAT SELESAI!';
+
+  const subtitleText = !isFinalStage && stageInfo
+    ? `Stage ${stageInfo.stageNumber}/${stageInfo.totalStages} • ${surah.nameSimple} (Ayat ${stageInfo.startVerse}–${stageInfo.endVerse})`
+    : isPartialSegment && segmentRange
+    ? `${surah.nameSimple} Ayat ${segmentRange.fromVerse}–${segmentRange.toVerse} tuntas disusun`
+    : `Surat ${surah.nameSimple} (${surah.nameArabic}) tuntas disusun`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-hidden">
@@ -69,7 +87,7 @@ export function LevelCompleteModal({
       <div className="relative w-full max-w-[380px] bg-white rounded-3xl border-2 border-emerald-300 border-b-[8px] shadow-2xl p-5 text-center animate-pop-in">
         <div className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-800 text-xs font-black px-3 py-1 rounded-full border border-amber-300 mb-2">
           <Trophy className="w-3.5 h-3.5 text-amber-500" />
-          <span>SURAT SELESAI!</span>
+          <span>{badgeText}</span>
         </div>
 
         <div className="flex justify-center my-1">
@@ -84,9 +102,7 @@ export function LevelCompleteModal({
         <h2 className="text-2xl font-black text-slate-800 mt-1">
           Hebat, {profile.name || 'Sahabat'}!
         </h2>
-        <p className="text-xs font-bold text-slate-500 mt-0.5">
-          Surat {surah.nameSimple} ({surah.nameArabic}) tuntas disusun
-        </p>
+        <p className="text-xs font-bold text-slate-500 mt-0.5">{subtitleText}</p>
 
         {/* Stars */}
         <div className="flex items-center justify-center gap-2 my-4">
@@ -109,7 +125,7 @@ export function LevelCompleteModal({
         <div className="grid grid-cols-2 gap-2.5 mb-5">
           <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl p-2.5">
             <span className="block text-[11px] font-extrabold text-sky-700 uppercase">
-              Total Skor
+              Skor Stage
             </span>
             <span className="text-xl font-black text-slate-800">{score}</span>
           </div>
@@ -125,12 +141,24 @@ export function LevelCompleteModal({
 
         {/* Actions */}
         <div className="space-y-2.5">
-          {hasNextSurah ? (
+          {hasNextStage ? (
             <button
               type="button"
               onClick={() => {
                 audioManager.playClick();
-                onNextSurah();
+                onNextStage?.();
+              }}
+              className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-1.5 shadow-md"
+            >
+              <span>Lanjut</span>
+              <ChevronRight className="w-5 h-5" strokeWidth={3} />
+            </button>
+          ) : hasNextSurah ? (
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.playClick();
+                onNextSurah?.();
               }}
               className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-1.5 shadow-md"
             >
@@ -173,7 +201,7 @@ export function LevelCompleteModal({
               className="btn-3d py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-2 border-slate-300 border-b-4 flex items-center justify-center gap-1.5"
             >
               <LayoutGrid className="w-4 h-4" />
-              <span>Daftar Surat</span>
+              <span>Kembali</span>
             </button>
           </div>
         </div>
@@ -182,7 +210,7 @@ export function LevelCompleteModal({
   );
 }
 
-export function GameOverModal({ profile, surah, onReplay, onBackToList }) {
+export function GameOverModal({ profile, surah, stageInfo = null, onReplay, onBackToList }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
       <div className="w-full max-w-[360px] bg-white rounded-3xl border-2 border-rose-300 border-b-[8px] shadow-2xl p-5 text-center animate-pop-in">
@@ -205,7 +233,12 @@ export function GameOverModal({ profile, surah, onReplay, onBackToList }) {
           Jangan Menyerah, {profile.name || 'Sahabat'}!
         </h2>
         <p className="text-xs font-bold text-slate-500 mt-1 mb-5">
-          Nyawamu habis di surat <span className="text-slate-700">{surah.nameSimple}</span>. Yuk coba lagi, kamu pasti bisa!
+          Nyawamu habis di{' '}
+          <span className="text-slate-700">
+            {surah.nameSimple}
+            {stageInfo ? ` Stage ${stageInfo.stageNumber} (Ayat ${stageInfo.startVerse}–${stageInfo.endVerse})` : ''}
+          </span>
+          . Yuk ulangi stage ini, kamu pasti bisa!
         </p>
 
         <div className="space-y-2.5">
@@ -218,7 +251,7 @@ export function GameOverModal({ profile, surah, onReplay, onBackToList }) {
             className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-2 shadow-md"
           >
             <RotateCcw className="w-5 h-5" />
-            <span>Ulangi</span>
+            <span>Ulangi Stage</span>
           </button>
 
           <button
@@ -230,7 +263,7 @@ export function GameOverModal({ profile, surah, onReplay, onBackToList }) {
             className="btn-3d w-full py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-2 border-slate-300 border-b-4 flex items-center justify-center gap-1.5"
           >
             <LayoutGrid className="w-4 h-4" />
-            <span>Daftar Surat</span>
+            <span>Kembali</span>
           </button>
         </div>
       </div>
@@ -247,7 +280,7 @@ export function ConfirmResetModal({ onCancel, onConfirm }) {
         </div>
         <h3 className="text-lg font-black text-slate-800">Reset Semua Progres?</h3>
         <p className="text-xs font-bold text-slate-500 mt-1 mb-5 leading-relaxed">
-          Semua bintang surat dan koin yang sudah dikumpulkan akan dikembalikan ke 0. Tindakan ini tidak dapat dibatalkan.
+          Semua bintang stage dan koin yang sudah dikumpulkan akan dikembalikan ke 0. Tindakan ini tidak dapat dibatalkan.
         </p>
 
         <div className="grid grid-cols-2 gap-2.5">

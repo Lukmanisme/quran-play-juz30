@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { JUZS } from './data/juzMeta.js';
 import { getSegmentsInJuz } from './data/quranIndex.js';
+import { getSegmentKey } from './data/progressHelper.js';
 import { ENABLED_JUZ } from './config.js';
 import StorageService from './services/StorageService.js';
 import audioManager from './services/AudioManager.js';
@@ -81,30 +82,78 @@ export default function App() {
     setProfile(reset);
   };
 
-  const handleCompleteSurah = ({ surahId, stars, score, earnedCoins, mode }) => {
+  const handleRegisterSegmentStages = useCallback((segment, stageIds) => {
+    if (!segment || !Array.isArray(stageIds) || stageIds.length === 0) return;
+    const segKey = getSegmentKey(segment.surahId, segment.fromVerse, segment.toVerse);
     setProfile((prev) => {
-      const existing = prev.surahProgress?.[surahId] || {
-        stars: 0,
-        bestScore: 0,
-        completedModes: [],
-      };
-      const modes = new Set(existing.completedModes || []);
-      modes.add(mode);
+      const existingStages = prev.segmentStages?.[segKey];
+      const sameList =
+        Array.isArray(existingStages) &&
+        existingStages.length === stageIds.length &&
+        existingStages.every((id, idx) => id === stageIds[idx]);
+      const legacy = prev.legacySurahProgress?.[segment.surahId];
+      if (sameList && !legacy) return prev;
+
+      const nextStageProgress = { ...(prev.stageProgress || {}) };
+      if (legacy && (legacy.stars || 0) > 0) {
+        for (const stageId of stageIds) {
+          const cur = nextStageProgress[stageId];
+          const modes = new Set([
+            ...(cur?.completedModes || []),
+            ...(legacy.completedModes || []),
+          ]);
+          nextStageProgress[stageId] = {
+            stars: Math.max(cur?.stars || 0, legacy.stars || 0),
+            bestScore: Math.max(cur?.bestScore || 0, legacy.bestScore || 0),
+            completedModes: Array.from(modes),
+          };
+        }
+      }
+
+      const nextLegacy = { ...(prev.legacySurahProgress || {}) };
+      if (legacy) {
+        delete nextLegacy[segment.surahId];
+      }
 
       return {
         ...prev,
-        coins: (prev.coins || 0) + earnedCoins,
-        surahProgress: {
-          ...prev.surahProgress,
-          [surahId]: {
-            stars: Math.max(existing.stars || 0, stars),
-            bestScore: Math.max(existing.bestScore || 0, score),
-            completedModes: Array.from(modes),
-          },
+        stageProgress: nextStageProgress,
+        legacySurahProgress: nextLegacy,
+        segmentStages: {
+          ...(prev.segmentStages || {}),
+          [segKey]: stageIds,
         },
       };
     });
-  };
+  }, []);
+
+  const handleCompleteStage = useCallback(
+    ({ stageId, stars, score, earnedCoins, mode }) => {
+      setProfile((prev) => {
+        const existing = prev.stageProgress?.[stageId] || {
+          stars: 0,
+          bestScore: 0,
+          completedModes: [],
+        };
+        const modes = new Set(existing.completedModes || []);
+        modes.add(mode);
+
+        return {
+          ...prev,
+          coins: (prev.coins || 0) + earnedCoins,
+          stageProgress: {
+            ...prev.stageProgress,
+            [stageId]: {
+              stars: Math.max(existing.stars || 0, stars),
+              bestScore: Math.max(existing.bestScore || 0, score),
+              completedModes: Array.from(modes),
+            },
+          },
+        };
+      });
+    },
+    []
+  );
 
   const handleNextJuz = () => {
     if (!nextJuz) return;
@@ -151,7 +200,8 @@ export default function App() {
           setScreen('surahList');
           setActiveSegment(null);
         }}
-        onCompleteSurah={handleCompleteSurah}
+        onRegisterSegmentStages={handleRegisterSegmentStages}
+        onCompleteStage={handleCompleteStage}
         onNextSegment={() => {
           if (nextSegment) setActiveSegment(nextSegment);
         }}

@@ -7,8 +7,10 @@ export const DEFAULT_PROFILE = {
   botHat: 'peci_putih',
   coins: 0,
   sfxEnabled: true,
-  sortOrder: 'desc', // 'desc' (114 -> 78, ramah pemula) | 'asc' (78 -> 114)
+  sortOrder: 'desc', // 'desc' (30 -> 1, ramah pemula) | 'asc' (1 -> 30)
   surahProgress: {},
+  stageProgress: {},
+  segmentStages: {},
 };
 
 export const StorageService = {
@@ -21,6 +23,8 @@ export const StorageService = {
         ...DEFAULT_PROFILE,
         ...parsed,
         surahProgress: parsed?.surahProgress || {},
+        stageProgress: parsed?.stageProgress || {},
+        segmentStages: parsed?.segmentStages || {},
       };
     } catch {
       return { ...DEFAULT_PROFILE };
@@ -45,6 +49,8 @@ export const StorageService = {
       sortOrder: currentProfile?.sortOrder || 'desc',
       coins: 0,
       surahProgress: {},
+      stageProgress: {},
+      segmentStages: currentProfile?.segmentStages || {},
     };
     this.saveProfile(next);
     return next;

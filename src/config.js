@@ -1,1 +1,1 @@
-export const ENABLED_JUZ = [28, 29, 30];
+export const ENABLED_JUZ = Array.from({ length: 30 }, (_, i) => i + 1);
