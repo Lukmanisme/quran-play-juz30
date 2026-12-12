@@ -1,6 +1,7 @@
 import { createStore, get, keys, set } from 'idb-keyval';
 
 const PAGE_KEY_PREFIX = 'page:';
+const JUZ_RANGE_PREFIX = 'juz-range:';
 const memoryFallback = new Map();
 let idbAvailable = typeof indexedDB !== 'undefined';
 let store = null;
@@ -101,6 +102,52 @@ export const VerseCache = {
       }
     }
     return pages;
+  },
+
+  async setJuzPageRange(juzNumber, startPage, endPage) {
+    const key = `${JUZ_RANGE_PREFIX}${Number(juzNumber)}`;
+    const payload = [Number(startPage), Number(endPage)];
+    const activeStore = getStore();
+    if (activeStore) {
+      try {
+        await set(key, payload, activeStore);
+        return;
+      } catch {
+        idbAvailable = false;
+      }
+    }
+    memoryFallback.set(key, payload);
+  },
+
+  async getAllJuzPageRanges() {
+    const ranges = new Map();
+    const activeStore = getStore();
+    if (activeStore) {
+      try {
+        const allKeys = await keys(activeStore);
+        for (const k of allKeys) {
+          if (typeof k === 'string' && k.startsWith(JUZ_RANGE_PREFIX)) {
+            const num = Number(k.slice(JUZ_RANGE_PREFIX.length));
+            const val = await get(k, activeStore);
+            if (Number.isInteger(num) && Array.isArray(val) && val.length === 2) {
+              ranges.set(num, val);
+            }
+          }
+        }
+        return ranges;
+      } catch {
+        idbAvailable = false;
+      }
+    }
+    for (const [k, val] of memoryFallback.entries()) {
+      if (k.startsWith(JUZ_RANGE_PREFIX)) {
+        const num = Number(k.slice(JUZ_RANGE_PREFIX.length));
+        if (Number.isInteger(num) && Array.isArray(val) && val.length === 2) {
+          ranges.set(num, val);
+        }
+      }
+    }
+    return ranges;
   },
 };
 

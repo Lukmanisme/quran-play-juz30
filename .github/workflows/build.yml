@@ -1,4 +1,4 @@
-name: Build & Deploy Qur'an Play Juz 30
+name: Build & Deploy Qur'an Play
 
 on:
   push:

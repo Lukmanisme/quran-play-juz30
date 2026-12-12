@@ -10,9 +10,9 @@ import {
 import SkyBackground from './SkyBackground.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import { getSegmentsInJuz } from '../data/quranIndex.js';
-import { getJuzProgress, getSegmentProgress } from '../data/progressHelper.js';
+import { getJuzProgress, getSegmentKey, getSegmentProgress } from '../data/progressHelper.js';
 import { FALLBACK_SURAHS } from '../data/fallbackSurahs.js';
-import VerseCache from '../services/VerseCache.js';
+import QuranService from '../services/QuranService.js';
 import audioManager from '../services/AudioManager.js';
 import { ConfirmResetModal } from './Modals.jsx';
 
@@ -27,21 +27,33 @@ export default function SurahList({
   onResetProgress,
 }) {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [cachedPages, setCachedPages] = useState(() => new Set());
+  const [cachedSegments, setCachedSegments] = useState(() => new Set());
+
+  const segments = useMemo(() => getSegmentsInJuz(juz), [juz]);
 
   useEffect(() => {
     let active = true;
-    VerseCache.getCachedPages()
-      .then((pages) => {
-        if (active) setCachedPages(pages);
+    Promise.all(
+      segments.map(async (seg) => {
+        const key = getSegmentKey(seg.surah.id, seg.fromVerse, seg.toVerse);
+        const ok = await QuranService.isSegmentCached({
+          surahId: seg.surah.id,
+          fromVerse: seg.fromVerse,
+          toVerse: seg.toVerse,
+        });
+        return ok ? key : null;
+      })
+    )
+      .then((results) => {
+        if (active) {
+          setCachedSegments(new Set(results.filter(Boolean)));
+        }
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [juz, profile]);
-
-  const segments = useMemo(() => getSegmentsInJuz(juz), [juz]);
+  }, [juz, segments, profile]);
 
   const sortedSegments = useMemo(() => {
     const list = [...segments];
@@ -122,13 +134,8 @@ export default function SurahList({
             {sortedSegments.map((seg) => {
               const { surah, fromVerse, toVerse, isPartial } = seg;
               const segProg = getSegmentProgress(seg, profile);
-              const isCached =
-                Array.isArray(surah.pages) &&
-                surah.pages[0] <= surah.pages[1] &&
-                Array.from(
-                  { length: surah.pages[1] - surah.pages[0] + 1 },
-                  (_, i) => surah.pages[0] + i
-                ).every((p) => cachedPages.has(p));
+              const segKey = getSegmentKey(surah.id, fromVerse, toVerse);
+              const isCached = cachedSegments.has(segKey);
               const hasFallback = Boolean(FALLBACK_SURAHS[String(surah.id)]);
               const stageBadge = `${segProg.doneStages}/${segProg.totalStages} stage`;
 

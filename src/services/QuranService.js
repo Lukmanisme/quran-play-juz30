@@ -1,5 +1,5 @@
 import { FALLBACK_SURAHS } from '../data/fallbackSurahs.js';
-import { getSurah } from '../data/quranIndex.js';
+import { getJuz, getSurah } from '../data/quranIndex.js';
 import VerseCache from './VerseCache.js';
 
 const PAGE_API_BASE = 'https://api.quran.com/api/v4/verses/by_page';
@@ -366,6 +366,81 @@ export const QuranService = {
       fromVerse: 1,
       toVerse: surah?.versesCount || 999,
     });
+  },
+
+  async isSegmentCached({ surahId, fromVerse, toVerse }) {
+    const surah = getSurah(surahId);
+    const startV = Number(fromVerse || 1);
+    const endV = Number(toVerse || surah?.versesCount || 999);
+    const expectedCount = endV - startV + 1;
+    const minPage = surah?.pages?.[0] || 1;
+    const maxPage = surah?.pages?.[1] || 604;
+
+    let count = 0;
+    for (let page = minPage; page <= maxPage; page += 1) {
+      const pageVerses = await VerseCache.getPage(page);
+      if (!pageVerses) continue;
+      for (const v of pageVerses) {
+        if (v.surahId === surahId && v.verseNumber >= startV && v.verseNumber <= endV) {
+          count += 1;
+        }
+      }
+      if (count >= expectedCount) return true;
+    }
+    return false;
+  },
+
+  async getJuzPageRange(juzNumber) {
+    const juz = getJuz(juzNumber);
+    if (!juz || !juz.segments.length) return [1, 1];
+    const firstSeg = juz.segments[0];
+    const lastSeg = juz.segments[juz.segments.length - 1];
+    const firstSurah = getSurah(firstSeg.surahId);
+    const lastSurah = getSurah(lastSeg.surahId);
+
+    let startPage = firstSurah?.pages?.[0] || 1;
+    if (firstSeg.fromVerse > 1) {
+      const keyData = await fetchJson(`${VERSE_KEY_API_BASE}/${firstSeg.surahId}:${firstSeg.fromVerse}`);
+      if (keyData?.verse?.page_number) {
+        startPage = keyData.verse.page_number;
+      }
+    }
+
+    let endPage = lastSurah?.pages?.[1] || startPage;
+    if (lastSurah && lastSeg.toVerse < lastSurah.versesCount) {
+      const keyData = await fetchJson(`${VERSE_KEY_API_BASE}/${lastSeg.surahId}:${lastSeg.toVerse}`);
+      if (keyData?.verse?.page_number) {
+        endPage = keyData.verse.page_number;
+      }
+    }
+
+    return [startPage, Math.max(startPage, endPage)];
+  },
+
+  async downloadJuzForOffline(juzNumber, onProgress = null) {
+    const [startPage, endPage] = await this.getJuzPageRange(juzNumber);
+    const pages = [];
+    for (let p = startPage; p <= endPage; p += 1) {
+      pages.push(p);
+    }
+
+    let completed = 0;
+    onProgress?.(0, pages.length);
+
+    // Unduh 2 halaman paralel agar cepat namun ramah terhadap rate limit API
+    for (let i = 0; i < pages.length; i += 2) {
+      const batch = pages.slice(i, i + 2);
+      await Promise.all(
+        batch.map(async (pageNum) => {
+          await this.fetchPage(pageNum);
+          completed += 1;
+          onProgress?.(Math.round((completed / pages.length) * 100), pages.length);
+        })
+      );
+    }
+
+    await VerseCache.setJuzPageRange(juzNumber, startPage, endPage);
+    return { startPage, endPage, totalPages: pages.length };
   },
 };
 
