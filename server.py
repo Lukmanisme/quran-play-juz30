@@ -5,6 +5,15 @@ import http.server
 import mimetypes
 import os
 import socketserver
+import sys
+
+_PORTAL_DIR = "/home/lukman/wechip-portal"
+if _PORTAL_DIR not in sys.path:
+    sys.path.append(_PORTAL_DIR)
+try:
+    import access_logger
+except ImportError:
+    access_logger = None
 
 PORT = int(os.environ.get("PORT", "8130"))
 BIND = os.environ.get("BIND", "0.0.0.0")
@@ -18,7 +27,10 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 class DistHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
-        return
+        if access_logger is not None:
+            access_logger.log_http_handler(
+                self, prefix="quran-play-direct", app="quran-play", args=args
+            )
 
     def end_headers(self) -> None:
         clean_path = self.path.split("?", 1)[0]
