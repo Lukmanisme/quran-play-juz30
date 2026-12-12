@@ -17,6 +17,7 @@ import QuranService, {
   buildSurahStages,
   buildWordChoices,
 } from '../services/QuranService.js';
+import { getSurah } from '../data/quranIndex.js';
 import audioManager from '../services/AudioManager.js';
 import MushafBoard from './MushafBoard.jsx';
 import TranslationBoard from './TranslationBoard.jsx';
@@ -29,13 +30,16 @@ const FLIGHT_DURATION_MS = 280;
 
 export default function Gameplay({
   profile,
-  surah,
-  hasNextSurah,
+  segment,
+  hasNextSegment,
+  nextJuz,
   onToggleSfx,
   onExit,
   onCompleteSurah,
-  onNextSurah,
+  onNextSegment,
+  onNextJuz,
 }) {
+  const surah = useMemo(() => getSurah(segment.surahId), [segment.surahId]);
   const [mode, setMode] = useState('mushaf'); // 'mushaf' | 'translation'
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -779,11 +783,17 @@ export default function Gameplay({
             stars={earnedStars}
             score={score}
             earnedCoins={totalBonusPreview}
-            hasNextSurah={hasNextSurah}
+            hasNextSurah={hasNextSegment}
+            nextJuz={nextJuz}
             onNextSurah={() => {
               audioManager.stopMurottal();
               setRecitingVerseNumber(null);
-              onNextSurah();
+              onNextSegment();
+            }}
+            onNextJuz={() => {
+              audioManager.stopMurottal();
+              setRecitingVerseNumber(null);
+              onNextJuz?.();
             }}
             onReplay={resetGameState}
             onBackToList={handleExit}

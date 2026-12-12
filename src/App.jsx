@@ -1,40 +1,65 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { JUZ_30_SURAHS } from './data/juz30Meta.js';
+import { JUZS } from './data/juzMeta.js';
+import { getSegmentsInJuz } from './data/quranIndex.js';
+import { ENABLED_JUZ } from './config.js';
 import StorageService from './services/StorageService.js';
 import audioManager from './services/AudioManager.js';
 import LoginProfile from './components/LoginProfile.jsx';
+import JuzList from './components/JuzList.jsx';
 import SurahList from './components/SurahList.jsx';
 import Gameplay from './components/Gameplay.jsx';
 
 export default function App() {
   const [profile, setProfile] = useState(() => StorageService.loadProfile());
   const [screen, setScreen] = useState(() =>
-    StorageService.loadProfile().name ? 'list' : 'login'
+    StorageService.loadProfile().name ? 'juzList' : 'login'
   );
-  const [activeSurah, setActiveSurah] = useState(null);
+  const [selectedJuz, setSelectedJuz] = useState(30);
+  const [activeSegment, setActiveSegment] = useState(null);
 
   useEffect(() => {
     audioManager.setEnabled(profile.sfxEnabled);
     StorageService.saveProfile(profile);
   }, [profile]);
 
-  const orderedSurahs = useMemo(() => {
-    const list = [...JUZ_30_SURAHS];
+  const orderedSegments = useMemo(() => {
+    const list = getSegmentsInJuz(selectedJuz).map((seg) => ({
+      surahId: seg.surah.id,
+      fromVerse: seg.fromVerse,
+      toVerse: seg.toVerse,
+      juz: selectedJuz,
+    }));
     return profile.sortOrder === 'desc'
-      ? list.sort((a, b) => b.id - a.id)
-      : list.sort((a, b) => a.id - b.id);
-  }, [profile.sortOrder]);
+      ? list.sort((a, b) => b.surahId - a.surahId)
+      : list.sort((a, b) => a.surahId - b.surahId);
+  }, [selectedJuz, profile.sortOrder]);
 
-  const nextSurah = useMemo(() => {
-    if (!activeSurah) return null;
-    const idx = orderedSurahs.findIndex((s) => s.id === activeSurah.id);
-    if (idx === -1 || idx + 1 >= orderedSurahs.length) return null;
-    return orderedSurahs[idx + 1];
-  }, [activeSurah, orderedSurahs]);
+  const nextSegment = useMemo(() => {
+    if (!activeSegment) return null;
+    const idx = orderedSegments.findIndex(
+      (s) =>
+        s.surahId === activeSegment.surahId &&
+        s.fromVerse === activeSegment.fromVerse &&
+        s.toVerse === activeSegment.toVerse
+    );
+    if (idx === -1 || idx + 1 >= orderedSegments.length) return null;
+    return orderedSegments[idx + 1];
+  }, [activeSegment, orderedSegments]);
+
+  const nextJuz = useMemo(() => {
+    if (!activeSegment || nextSegment) return null;
+    const enabledSet = new Set(ENABLED_JUZ);
+    const orderedJuz = [...JUZS]
+      .sort((a, b) => (profile.sortOrder === 'desc' ? b.juz - a.juz : a.juz - b.juz))
+      .filter((j) => enabledSet.has(j.juz));
+    const idx = orderedJuz.findIndex((j) => j.juz === activeSegment.juz);
+    if (idx === -1 || idx + 1 >= orderedJuz.length) return null;
+    return orderedJuz[idx + 1].juz;
+  }, [activeSegment, nextSegment, profile.sortOrder]);
 
   const handleSaveAndStart = (updatedProfile) => {
     setProfile(updatedProfile);
-    setScreen('list');
+    setScreen('juzList');
   };
 
   const handleToggleSfx = () => {
@@ -81,6 +106,28 @@ export default function App() {
     });
   };
 
+  const handleNextJuz = () => {
+    if (!nextJuz) return;
+    const segs = getSegmentsInJuz(nextJuz).map((seg) => ({
+      surahId: seg.surah.id,
+      fromVerse: seg.fromVerse,
+      toVerse: seg.toVerse,
+      juz: nextJuz,
+    }));
+    const sorted =
+      profile.sortOrder === 'desc'
+        ? segs.sort((a, b) => b.surahId - a.surahId)
+        : segs.sort((a, b) => a.surahId - b.surahId);
+    setSelectedJuz(nextJuz);
+    if (sorted.length > 0) {
+      setActiveSegment(sorted[0]);
+      setScreen('play');
+    } else {
+      setActiveSegment(null);
+      setScreen('surahList');
+    }
+  };
+
   if (screen === 'login') {
     return (
       <LoginProfile
@@ -91,32 +138,52 @@ export default function App() {
     );
   }
 
-  if (screen === 'play' && activeSurah) {
+  if (screen === 'play' && activeSegment) {
     return (
       <Gameplay
-        key={activeSurah.id}
+        key={`${activeSegment.juz}:${activeSegment.surahId}:${activeSegment.fromVerse}-${activeSegment.toVerse}`}
         profile={profile}
-        surah={activeSurah}
-        hasNextSurah={Boolean(nextSurah)}
+        segment={activeSegment}
+        hasNextSegment={Boolean(nextSegment)}
+        nextJuz={nextJuz}
         onToggleSfx={handleToggleSfx}
         onExit={() => {
-          setScreen('list');
-          setActiveSurah(null);
+          setScreen('surahList');
+          setActiveSegment(null);
         }}
         onCompleteSurah={handleCompleteSurah}
-        onNextSurah={() => {
-          if (nextSurah) setActiveSurah(nextSurah);
+        onNextSegment={() => {
+          if (nextSegment) setActiveSegment(nextSegment);
         }}
+        onNextJuz={handleNextJuz}
+      />
+    );
+  }
+
+  if (screen === 'surahList') {
+    return (
+      <SurahList
+        juz={selectedJuz}
+        profile={profile}
+        onSelectSegment={(segment) => {
+          setActiveSegment(segment);
+          setScreen('play');
+        }}
+        onBackToJuzList={() => setScreen('juzList')}
+        onEditProfile={() => setScreen('login')}
+        onToggleSfx={handleToggleSfx}
+        onToggleSortOrder={handleToggleSortOrder}
+        onResetProgress={handleResetProgress}
       />
     );
   }
 
   return (
-    <SurahList
+    <JuzList
       profile={profile}
-      onSelectSurah={(surah) => {
-        setActiveSurah(surah);
-        setScreen('play');
+      onSelectJuz={(juzNum) => {
+        setSelectedJuz(juzNum);
+        setScreen('surahList');
       }}
       onEditProfile={() => setScreen('login')}
       onToggleSfx={handleToggleSfx}

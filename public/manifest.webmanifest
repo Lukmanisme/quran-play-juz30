@@ -1,7 +1,7 @@
 {
-  "name": "Qur'an Play: Juz 30",
+  "name": "Qur'an Play",
   "short_name": "Qur'an Play",
-  "description": "Game edukasi menghafal Al-Qur'an Juz 30 (Juz 'Amma) interaktif bergaya kasual.",
+  "description": "Game edukasi menghafal Al-Qur'an Juz 1–30 interaktif bergaya kasual.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

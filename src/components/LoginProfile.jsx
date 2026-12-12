@@ -64,13 +64,13 @@ export default function LoginProfile({ profile, onSaveAndStart, onToggleSfx }) {
         <div className="text-center mb-2">
           <div className="inline-flex items-center gap-1.5 bg-emerald-500 text-white text-xs font-extrabold px-3 py-1 rounded-full shadow-sm mb-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>GAME HAFALAN JUZ 'AMMA</span>
+            <span>GAME HAFALAN AL-QUR'AN</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight drop-shadow-sm">
-            Qur'an Play: <span className="text-emerald-600">Juz 30</span>
+            Qur'an <span className="text-emerald-600">Play</span>
           </h1>
           <p className="text-xs sm:text-sm text-sky-900/75 font-semibold mt-0.5">
-            Susun ayat & terjemahan sambil bermain!
+            Susun ayat &amp; terjemahan Juz 1–30 sambil bermain!
           </p>
         </div>
 
@@ -180,7 +180,7 @@ export default function LoginProfile({ profile, onSaveAndStart, onToggleSfx }) {
             type="submit"
             className="btn-3d w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-lg border-2 border-emerald-600 border-b-[6px] shadow-md flex items-center justify-center gap-2"
           >
-            <span>Mulai Juz 30</span>
+            <span>Mulai Bermain</span>
             <ChevronRight className="w-6 h-6" strokeWidth={3} />
           </button>
         </form>

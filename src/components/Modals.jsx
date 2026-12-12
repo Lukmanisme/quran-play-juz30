@@ -28,7 +28,9 @@ export function LevelCompleteModal({
   score,
   earnedCoins,
   hasNextSurah,
+  nextJuz = null,
   onNextSurah,
+  onNextJuz,
   onReplay,
   onBackToList,
 }) {
@@ -123,7 +125,7 @@ export function LevelCompleteModal({
 
         {/* Actions */}
         <div className="space-y-2.5">
-          {hasNextSurah && (
+          {hasNextSurah ? (
             <button
               type="button"
               onClick={() => {
@@ -135,7 +137,19 @@ export function LevelCompleteModal({
               <span>Surat Berikutnya</span>
               <ChevronRight className="w-5 h-5" strokeWidth={3} />
             </button>
-          )}
+          ) : nextJuz ? (
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.playClick();
+                onNextJuz?.();
+              }}
+              className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-1.5 shadow-md"
+            >
+              <span>Lanjut Juz {nextJuz}</span>
+              <ChevronRight className="w-5 h-5" strokeWidth={3} />
+            </button>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-2.5">
             <button
