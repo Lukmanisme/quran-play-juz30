@@ -1,11 +1,15 @@
 import { getSurah } from '../data/quranIndex.js';
 
-const PROFILE_KEY = 'quran_play_profile_v2';
+const PROFILES_KEY = 'quran_play_profiles_v3';
+const ACTIVE_PROFILE_KEY = 'quran_play_active_profile_v3';
+const SEGMENT_STAGES_KEY = 'quran_play_segment_stages_v1';
+const LEGACY_V2_PROFILE_KEY = 'quran_play_profile_v2';
 // TODO: remove quran_play_juz30_profile_v1 after one successful release version
 const OLD_PROFILE_KEY = 'quran_play_juz30_profile_v1';
 const OLD_SURAH_CACHE_PREFIX = 'quran_play_juz30_surah_v2_';
 
 export const DEFAULT_PROFILE = {
+  id: '',
   name: '',
   botColor: 'blue_light',
   botHat: 'peci_putih',
@@ -16,6 +20,51 @@ export const DEFAULT_PROFILE = {
   legacySurahProgress: {},
   segmentStages: {},
 };
+
+function createProfileId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `p_${crypto.randomUUID()}`;
+  }
+  return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function loadSharedSegmentStages() {
+  try {
+    const raw = localStorage.getItem(SEGMENT_STAGES_KEY);
+    return raw ? JSON.parse(raw) || {} : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSharedSegmentStages(segmentStages) {
+  try {
+    if (segmentStages && typeof segmentStages === 'object') {
+      localStorage.setItem(SEGMENT_STAGES_KEY, JSON.stringify(segmentStages));
+    }
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+}
+
+function normalizeProfile(raw, fallbackId = '') {
+  const sharedStages = loadSharedSegmentStages();
+  const mergedStages = {
+    ...sharedStages,
+    ...(raw?.segmentStages || {}),
+  };
+  return {
+    ...DEFAULT_PROFILE,
+    ...raw,
+    id: raw?.id || fallbackId || createProfileId(),
+    coins: Number(raw?.coins) || 0,
+    sfxEnabled: raw?.sfxEnabled ?? true,
+    sortOrder: raw?.sortOrder || 'desc',
+    stageProgress: raw?.stageProgress || {},
+    legacySurahProgress: raw?.legacySurahProgress || {},
+    segmentStages: mergedStages,
+  };
+}
 
 function deriveStageIdsFromVerses(surahId, verses, maxVersesPerStage = 10) {
   const pageGroups = [];
@@ -40,8 +89,7 @@ function deriveStageIdsFromVerses(surahId, verses, maxVersesPerStage = 10) {
 }
 
 function migrateV1Profile(v1) {
-  const migrated = {
-    ...DEFAULT_PROFILE,
+  const migrated = normalizeProfile({
     name: v1?.name || '',
     botColor: v1?.botColor || DEFAULT_PROFILE.botColor,
     botHat: v1?.botHat || DEFAULT_PROFILE.botHat,
@@ -51,7 +99,7 @@ function migrateV1Profile(v1) {
     stageProgress: {},
     legacySurahProgress: {},
     segmentStages: {},
-  };
+  });
 
   const oldProgress = v1?.surahProgress || {};
   for (const [sidStr, entry] of Object.entries(oldProgress)) {
@@ -68,7 +116,6 @@ function migrateV1Profile(v1) {
     const surah = getSurah(surahId);
     let stageIds = null;
 
-    // Cek apakah data ayat surat ini kebetulan sudah tersimpan di cache localStorage v2 lama
     try {
       const rawCached = localStorage.getItem(`${OLD_SURAH_CACHE_PREFIX}${surahId}`);
       if (rawCached) {
@@ -114,56 +161,214 @@ function migrateV1Profile(v1) {
   return migrated;
 }
 
-export const StorageService = {
-  loadProfile() {
-    try {
-      const rawV2 = localStorage.getItem(PROFILE_KEY);
-      if (rawV2) {
-        const parsed = JSON.parse(rawV2);
-        return {
-          ...DEFAULT_PROFILE,
-          ...parsed,
-          stageProgress: parsed?.stageProgress || {},
-          legacySurahProgress: parsed?.legacySurahProgress || {},
-          segmentStages: parsed?.segmentStages || {},
-        };
-      }
+function hasMeaningfulData(profile) {
+  if (!profile) return false;
+  return Boolean(
+    profile.name ||
+      profile.coins > 0 ||
+      Object.keys(profile.stageProgress || {}).length > 0 ||
+      Object.keys(profile.legacySurahProgress || {}).length > 0
+  );
+}
 
+function stripSharedForStore(profile) {
+  const { segmentStages: _ignored, ...perPlayer } = profile;
+  return perPlayer;
+}
+
+function readProfilesMap() {
+  try {
+    const raw = localStorage.getItem(PROFILES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        const map = {};
+        for (const [id, entry] of Object.entries(parsed)) {
+          if (entry && typeof entry === 'object') {
+            map[id] = normalizeProfile(entry, id);
+          }
+        }
+        return map;
+      }
+    }
+
+    // Migrasi otomatis dari v2 atau v1 ke penyimpanan multi-profil v3
+    let legacyProfile = null;
+    const rawV2 = localStorage.getItem(LEGACY_V2_PROFILE_KEY);
+    if (rawV2) {
+      legacyProfile = normalizeProfile(JSON.parse(rawV2));
+    } else {
       const rawV1 = localStorage.getItem(OLD_PROFILE_KEY);
       if (rawV1) {
-        const parsedV1 = JSON.parse(rawV1);
-        const migrated = migrateV1Profile(parsedV1);
-        this.saveProfile(migrated);
-        return migrated;
+        legacyProfile = migrateV1Profile(JSON.parse(rawV1));
       }
+    }
 
-      return { ...DEFAULT_PROFILE };
+    if (legacyProfile && hasMeaningfulData(legacyProfile)) {
+      if (Object.keys(legacyProfile.segmentStages || {}).length > 0) {
+        saveSharedSegmentStages(legacyProfile.segmentStages);
+      }
+      const map = { [legacyProfile.id]: legacyProfile };
+      writeProfilesMap(map);
+      localStorage.setItem(ACTIVE_PROFILE_KEY, legacyProfile.id);
+      return map;
+    }
+
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function writeProfilesMap(map) {
+  try {
+    const serializable = {};
+    for (const [id, profile] of Object.entries(map || {})) {
+      serializable[id] = stripSharedForStore(profile);
+    }
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(serializable));
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+}
+
+export const StorageService = {
+  listProfiles() {
+    const map = readProfilesMap();
+    return Object.values(map).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  },
+
+  getActiveProfileId() {
+    try {
+      return localStorage.getItem(ACTIVE_PROFILE_KEY) || '';
     } catch {
-      return { ...DEFAULT_PROFILE };
+      return '';
     }
   },
 
-  saveProfile(profile) {
+  setActiveProfileId(profileId) {
     try {
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+      if (profileId) {
+        localStorage.setItem(ACTIVE_PROFILE_KEY, profileId);
+      } else {
+        localStorage.removeItem(ACTIVE_PROFILE_KEY);
+      }
     } catch {
-      // Ignore storage quota errors gracefully
+      // Ignore
+    }
+  },
+
+  loadProfile() {
+    const map = readProfilesMap();
+    const activeId = this.getActiveProfileId();
+    if (activeId && map[activeId]) {
+      return normalizeProfile(map[activeId], activeId);
+    }
+    const list = Object.values(map);
+    if (list.length > 0) {
+      const first = normalizeProfile(list[0], list[0].id);
+      this.setActiveProfileId(first.id);
+      return first;
+    }
+    return normalizeProfile({ ...DEFAULT_PROFILE }, createProfileId());
+  },
+
+  createNewProfile({ name, botColor, botHat, sfxEnabled = true, sortOrder = 'desc' }) {
+    const map = readProfilesMap();
+    const profile = normalizeProfile({
+      id: createProfileId(),
+      name: String(name || '').trim(),
+      botColor: botColor || DEFAULT_PROFILE.botColor,
+      botHat: botHat || DEFAULT_PROFILE.botHat,
+      coins: 0,
+      sfxEnabled,
+      sortOrder,
+      stageProgress: {},
+      legacySurahProgress: {},
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    map[profile.id] = profile;
+    writeProfilesMap(map);
+    this.setActiveProfileId(profile.id);
+    return profile;
+  },
+
+  switchProfile(profileId) {
+    const map = readProfilesMap();
+    if (!map[profileId]) return null;
+    this.setActiveProfileId(profileId);
+    const selected = normalizeProfile({ ...map[profileId], updatedAt: Date.now() }, profileId);
+    map[profileId] = selected;
+    writeProfilesMap(map);
+    return selected;
+  },
+
+  deleteProfile(profileId) {
+    const map = readProfilesMap();
+    if (!map[profileId]) return this.loadProfile();
+    delete map[profileId];
+    writeProfilesMap(map);
+    const remaining = Object.values(map).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    if (remaining.length > 0) {
+      this.setActiveProfileId(remaining[0].id);
+      return normalizeProfile(remaining[0], remaining[0].id);
+    }
+    this.setActiveProfileId('');
+    return normalizeProfile({ ...DEFAULT_PROFILE }, createProfileId());
+  },
+
+  saveProfile(profile) {
+    if (!profile) return;
+    if (profile.segmentStages && Object.keys(profile.segmentStages).length > 0) {
+      const mergedShared = {
+        ...loadSharedSegmentStages(),
+        ...profile.segmentStages,
+      };
+      saveSharedSegmentStages(mergedShared);
+    }
+    if (!profile.name && !hasMeaningfulData(profile)) return;
+
+    const map = readProfilesMap();
+    const id = profile.id || this.getActiveProfileId() || createProfileId();
+    const next = normalizeProfile(
+      {
+        ...profile,
+        id,
+        updatedAt: Date.now(),
+      },
+      id
+    );
+    map[id] = next;
+    writeProfilesMap(map);
+    this.setActiveProfileId(id);
+
+    // Tetap sinkronkan key v2 untuk profil aktif agar kompatibel mundur sementara
+    try {
+      localStorage.setItem(LEGACY_V2_PROFILE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore
     }
   },
 
   resetProgress(currentProfile) {
-    const next = {
-      ...DEFAULT_PROFILE,
-      name: currentProfile?.name || '',
-      botColor: currentProfile?.botColor || DEFAULT_PROFILE.botColor,
-      botHat: currentProfile?.botHat || DEFAULT_PROFILE.botHat,
-      sfxEnabled: currentProfile?.sfxEnabled ?? true,
-      sortOrder: currentProfile?.sortOrder || 'desc',
-      coins: 0,
-      stageProgress: {},
-      legacySurahProgress: {},
-      segmentStages: currentProfile?.segmentStages || {},
-    };
+    const next = normalizeProfile(
+      {
+        ...DEFAULT_PROFILE,
+        id: currentProfile?.id || this.getActiveProfileId() || createProfileId(),
+        name: currentProfile?.name || '',
+        botColor: currentProfile?.botColor || DEFAULT_PROFILE.botColor,
+        botHat: currentProfile?.botHat || DEFAULT_PROFILE.botHat,
+        sfxEnabled: currentProfile?.sfxEnabled ?? true,
+        sortOrder: currentProfile?.sortOrder || 'desc',
+        coins: 0,
+        stageProgress: {},
+        legacySurahProgress: {},
+        segmentStages: currentProfile?.segmentStages || {},
+        createdAt: currentProfile?.createdAt || Date.now(),
+      },
+      currentProfile?.id
+    );
     this.saveProfile(next);
     return next;
   },

@@ -241,6 +241,7 @@ export default function SurahList({
 
       {showResetConfirm && (
         <ConfirmResetModal
+          playerName={profile.name}
           onCancel={() => {
             audioManager.playClick();
             setShowResetConfirm(false);

@@ -271,16 +271,18 @@ export function GameOverModal({ profile, surah, stageInfo = null, onReplay, onBa
   );
 }
 
-export function ConfirmResetModal({ onCancel, onConfirm }) {
+export function ConfirmResetModal({ playerName = '', onCancel, onConfirm }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
       <div className="w-full max-w-[350px] bg-white rounded-3xl border-2 border-rose-200 border-b-[6px] shadow-2xl p-5 text-center animate-pop-in">
         <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
           <AlertTriangle className="w-6 h-6" />
         </div>
-        <h3 className="text-lg font-black text-slate-800">Reset Semua Progres?</h3>
+        <h3 className="text-lg font-black text-slate-800">
+          Reset Progres {playerName ? playerName : 'Pemain'}?
+        </h3>
         <p className="text-xs font-bold text-slate-500 mt-1 mb-5 leading-relaxed">
-          Semua bintang stage dan koin yang sudah dikumpulkan akan dikembalikan ke 0. Tindakan ini tidak dapat dibatalkan.
+          Semua bintang stage dan koin milik akun ini akan dikembalikan ke 0. Progres pemain lain di perangkat ini tetap aman.
         </p>
 
         <div className="grid grid-cols-2 gap-2.5">

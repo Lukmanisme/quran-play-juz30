@@ -65,7 +65,30 @@ export default function App() {
 
   const handleSaveAndStart = (updatedProfile) => {
     setProfile(updatedProfile);
+    setActiveSegment(null);
     setScreen('juzList');
+  };
+
+  const handleCreateProfile = (newProfileInput) => {
+    const created = StorageService.createNewProfile(newProfileInput);
+    setProfile(created);
+    setActiveSegment(null);
+    setScreen('juzList');
+  };
+
+  const handleSwitchProfile = (profileId) => {
+    const switched = StorageService.switchProfile(profileId);
+    if (switched) {
+      setProfile(switched);
+      setActiveSegment(null);
+      setScreen('juzList');
+    }
+  };
+
+  const handleDeleteProfile = (profileId) => {
+    const nextActive = StorageService.deleteProfile(profileId);
+    setProfile(nextActive);
+    setActiveSegment(null);
   };
 
   const handleToggleSfx = () => {
@@ -185,8 +208,12 @@ export default function App() {
   if (screen === 'login') {
     return (
       <LoginProfile
+        key={profile.id || 'login'}
         profile={profile}
         onSaveAndStart={handleSaveAndStart}
+        onCreateProfile={handleCreateProfile}
+        onSwitchProfile={handleSwitchProfile}
+        onDeleteProfile={handleDeleteProfile}
         onToggleSfx={handleToggleSfx}
       />
     );

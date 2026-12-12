@@ -350,6 +350,7 @@ export default function JuzList({
 
       {showResetConfirm && (
         <ConfirmResetModal
+          playerName={profile.name}
           onCancel={() => {
             audioManager.playClick();
             setShowResetConfirm(false);
