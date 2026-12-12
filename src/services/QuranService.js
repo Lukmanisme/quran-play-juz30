@@ -1,8 +1,7 @@
 import { FALLBACK_SURAHS } from '../data/fallbackSurahs.js';
 import { getSurah } from '../data/quranIndex.js';
-import { StorageService } from './StorageService.js';
+import VerseCache from './VerseCache.js';
 
-const CHAPTER_API_BASE = 'https://api.quran.com/api/v4/verses/by_chapter';
 const PAGE_API_BASE = 'https://api.quran.com/api/v4/verses/by_page';
 const VERSE_KEY_API_BASE = 'https://api.quran.com/api/v4/verses/by_key';
 const ARABIC_LETTER_REGEX = /[\u0621-\u064A\u0671-\u06D3]/;
@@ -213,7 +212,14 @@ async function fetchJson(url) {
 }
 
 export const QuranService = {
-  async fetchPage(pageNumber) {
+  async fetchPage(pageNumber, { forceRefresh = false } = {}) {
+    if (!forceRefresh) {
+      const cached = await VerseCache.getPage(pageNumber);
+      if (cached && cached.length > 0) {
+        return cached;
+      }
+    }
+
     let apiPage = 1;
     let nextPage = 1;
     const rawVerses = [];
@@ -228,7 +234,11 @@ export const QuranService = {
       apiPage = nextPage || apiPage + 1;
     }
 
-    return normalizeVerses(rawVerses);
+    const normalized = normalizeVerses(rawVerses);
+    if (normalized.length > 0) {
+      await VerseCache.setPage(pageNumber, normalized);
+    }
+    return normalized;
   },
 
   async fetchSegment({ surahId, fromVerse, toVerse }) {
@@ -236,48 +246,67 @@ export const QuranService = {
     const startV = Number(fromVerse || 1);
     const endV = Number(toVerse || surah?.versesCount || 999);
     const expectedCount = endV - startV + 1;
+    const minPage = surah?.pages?.[0] || 1;
+    const maxPage = surah?.pages?.[1] || 604;
 
-    const cached = StorageService.getCachedSurah(surahId);
-    if (cached && Array.isArray(cached.verses) && cached.verses.length > 0 && !cached.isPartialFallback) {
-      const filtered = cached.verses
-        .filter((v) => v.verseNumber >= startV && v.verseNumber <= endV)
-        .map((v) => (v.surahId ? v : { ...v, surahId }));
-      if (filtered.length >= expectedCount) {
-        return {
-          surahId,
-          fromVerse: startV,
-          toVerse: endV,
-          isPartialFallback: false,
-          verses: filtered,
-          source: 'cache',
-        };
+    // 1. Cek apakah semua ayat segmen ini sudah tersedia di VerseCache (IndexedDB)
+    const cachedVerses = [];
+    for (let page = minPage; page <= maxPage; page += 1) {
+      const pageVerses = await VerseCache.getPage(page);
+      if (!pageVerses) continue;
+      for (const v of pageVerses) {
+        if (v.surahId === surahId && v.verseNumber >= startV && v.verseNumber <= endV) {
+          cachedVerses.push(v);
+        }
       }
     }
 
-    try {
-      let startPage = surah?.pages?.[0] || 1;
-      const maxPage = surah?.pages?.[1] || 604;
+    if (cachedVerses.length >= expectedCount) {
+      cachedVerses.sort((a, b) => a.verseNumber - b.verseNumber);
+      return {
+        surahId,
+        fromVerse: startV,
+        toVerse: endV,
+        isPartialFallback: false,
+        verses: cachedVerses,
+        source: 'cache',
+      };
+    }
 
+    // 2. Ambil halaman yang belum ada (atau yang belum lengkap) dari API Quran.com
+    try {
+      let startPage = minPage;
       if (startV > 1) {
-        const keyData = await fetchJson(`${VERSE_KEY_API_BASE}/${surahId}:${startV}`);
-        if (keyData?.verse?.page_number) {
-          startPage = keyData.verse.page_number;
+        const startInCache = cachedVerses.find((v) => v.verseNumber === startV);
+        if (startInCache?.pageNumber) {
+          startPage = startInCache.pageNumber;
+        } else {
+          const keyData = await fetchJson(`${VERSE_KEY_API_BASE}/${surahId}:${startV}`);
+          if (keyData?.verse?.page_number) {
+            startPage = keyData.verse.page_number;
+          }
         }
       }
 
       const collected = [];
       for (let page = startPage; page <= maxPage; page += 1) {
-        const pageVerses = await this.fetchPage(page);
-        let reachedEnd = false;
-        for (const v of pageVerses) {
-          if (v.surahId === surahId && v.verseNumber >= startV && v.verseNumber <= endV) {
-            collected.push(v);
-            if (v.verseNumber >= endV) {
-              reachedEnd = true;
-            }
-          }
+        let pageVerses = await this.fetchPage(page);
+        let matches = pageVerses.filter(
+          (v) => v.surahId === surahId && v.verseNumber >= startV && v.verseNumber <= endV
+        );
+
+        // Jika halaman berasal dari migrasi parsial v1 namun belum lengkap untuk surat ini, refresh halaman penuh
+        if (matches.length === 0) {
+          pageVerses = await this.fetchPage(page, { forceRefresh: true });
+          matches = pageVerses.filter(
+            (v) => v.surahId === surahId && v.verseNumber >= startV && v.verseNumber <= endV
+          );
         }
-        if (reachedEnd) break;
+
+        collected.push(...matches);
+        if (matches.some((v) => v.verseNumber >= endV)) {
+          break;
+        }
       }
 
       if (collected.length === 0) {
@@ -294,20 +323,16 @@ export const QuranService = {
         source: 'api',
       };
     } catch (err) {
-      if (cached && Array.isArray(cached.verses) && cached.verses.length > 0) {
-        const filtered = cached.verses
-          .filter((v) => v.verseNumber >= startV && v.verseNumber <= endV)
-          .map((v) => (v.surahId ? v : { ...v, surahId }));
-        if (filtered.length > 0) {
-          return {
-            surahId,
-            fromVerse: startV,
-            toVerse: endV,
-            isPartialFallback: Boolean(cached.isPartialFallback),
-            verses: filtered,
-            source: 'cache',
-          };
-        }
+      if (cachedVerses.length > 0) {
+        cachedVerses.sort((a, b) => a.verseNumber - b.verseNumber);
+        return {
+          surahId,
+          fromVerse: startV,
+          toVerse: endV,
+          isPartialFallback: cachedVerses.length < expectedCount,
+          verses: cachedVerses,
+          source: 'cache',
+        };
       }
 
       const fallback = FALLBACK_SURAHS[String(surahId)];
@@ -336,45 +361,11 @@ export const QuranService = {
 
   async fetchSurah(surahId) {
     const surah = getSurah(surahId);
-    const cached = StorageService.getCachedSurah(surahId);
-    if (cached && Array.isArray(cached.verses) && cached.verses.length > 0 && !cached.isPartialFallback) {
-      return { ...cached, source: 'cache' };
-    }
-
-    try {
-      let page = 1;
-      let nextPage = 1;
-      const allRawVerses = [];
-
-      while (nextPage !== null) {
-        const url = `${CHAPTER_API_BASE}/${surahId}?words=true&translations=33&word_fields=text_uthmani,audio_url&per_page=50&page=${page}`;
-        const data = await fetchJson(url);
-        if (Array.isArray(data?.verses)) {
-          allRawVerses.push(...data.verses);
-        }
-        nextPage = data?.pagination?.next_page ?? null;
-        page = nextPage || page + 1;
-      }
-
-      if (allRawVerses.length === 0) {
-        throw new Error('Empty verses response');
-      }
-
-      const normalized = {
-        surahId,
-        isPartialFallback: false,
-        verses: normalizeVerses(allRawVerses),
-        fetchedAt: Date.now(),
-      };
-      StorageService.saveCachedSurah(surahId, normalized);
-      return { ...normalized, source: 'api' };
-    } catch {
-      return this.fetchSegment({
-        surahId,
-        fromVerse: 1,
-        toVerse: surah?.versesCount || 999,
-      });
-    }
+    return this.fetchSegment({
+      surahId,
+      fromVerse: 1,
+      toVerse: surah?.versesCount || 999,
+    });
   },
 };
 

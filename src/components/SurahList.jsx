@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -12,7 +12,7 @@ import PlayerHeader from './PlayerHeader.jsx';
 import { getSegmentsInJuz } from '../data/quranIndex.js';
 import { getJuzProgress, getSegmentProgress } from '../data/progressHelper.js';
 import { FALLBACK_SURAHS } from '../data/fallbackSurahs.js';
-import { StorageService } from '../services/StorageService.js';
+import VerseCache from '../services/VerseCache.js';
 import audioManager from '../services/AudioManager.js';
 import { ConfirmResetModal } from './Modals.jsx';
 
@@ -27,8 +27,19 @@ export default function SurahList({
   onResetProgress,
 }) {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [cachedPages, setCachedPages] = useState(() => new Set());
 
-  const cachedIds = useMemo(() => StorageService.getCachedSurahIds(), [profile]);
+  useEffect(() => {
+    let active = true;
+    VerseCache.getCachedPages()
+      .then((pages) => {
+        if (active) setCachedPages(pages);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [juz, profile]);
 
   const segments = useMemo(() => getSegmentsInJuz(juz), [juz]);
 
@@ -111,7 +122,13 @@ export default function SurahList({
             {sortedSegments.map((seg) => {
               const { surah, fromVerse, toVerse, isPartial } = seg;
               const segProg = getSegmentProgress(seg, profile);
-              const isCached = cachedIds.has(surah.id);
+              const isCached =
+                Array.isArray(surah.pages) &&
+                surah.pages[0] <= surah.pages[1] &&
+                Array.from(
+                  { length: surah.pages[1] - surah.pages[0] + 1 },
+                  (_, i) => surah.pages[0] + i
+                ).every((p) => cachedPages.has(p));
               const hasFallback = Boolean(FALLBACK_SURAHS[String(surah.id)]);
               const stageBadge = `${segProg.doneStages}/${segProg.totalStages} stage`;
 

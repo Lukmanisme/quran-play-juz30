@@ -4,6 +4,7 @@ import { getSegmentsInJuz } from './data/quranIndex.js';
 import { getSegmentKey } from './data/progressHelper.js';
 import { ENABLED_JUZ } from './config.js';
 import StorageService from './services/StorageService.js';
+import VerseCache from './services/VerseCache.js';
 import audioManager from './services/AudioManager.js';
 import LoginProfile from './components/LoginProfile.jsx';
 import JuzList from './components/JuzList.jsx';
@@ -17,6 +18,10 @@ export default function App() {
   );
   const [selectedJuz, setSelectedJuz] = useState(30);
   const [activeSegment, setActiveSegment] = useState(null);
+
+  useEffect(() => {
+    StorageService.migrateOldSurahCacheToIndexedDB(VerseCache).catch(() => {});
+  }, []);
 
   useEffect(() => {
     audioManager.setEnabled(profile.sfxEnabled);
