@@ -2,40 +2,34 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
-  Lock,
-  RotateCcw,
-  Sparkles,
   BookOpen,
   Download,
   CheckCircle2,
   Loader2,
+  Play,
 } from 'lucide-react';
-import SkyBackground from './SkyBackground.jsx';
+import AppShell from './AppShell.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import { JUZS } from '../data/juzMeta.js';
 import { getSurah } from '../data/quranIndex.js';
-import { getJuzProgress } from '../data/progressHelper.js';
-import { ENABLED_JUZ } from '../config.js';
+import { getJuzProgress, getSegmentProgress } from '../data/progressHelper.js';
 import QuranService from '../services/QuranService.js';
 import VerseCache from '../services/VerseCache.js';
 import audioManager from '../services/AudioManager.js';
-import { ConfirmResetModal } from './Modals.jsx';
 
 export default function JuzList({
   profile,
   onSelectJuz,
+  onContinueSegment,
   onBackToHub,
   onEditProfile,
   onToggleSfx,
   onToggleSortOrder,
-  onResetProgress,
+  onOpenSettings,
 }) {
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [offlineJuzSet, setOfflineJuzSet] = useState(() => new Set());
   const [downloadingPct, setDownloadingPct] = useState({});
   const [downloadError, setDownloadError] = useState({});
-
-  const enabledSet = useMemo(() => new Set(ENABLED_JUZ), []);
 
   const refreshOfflineStatus = useCallback(async () => {
     try {
@@ -75,7 +69,7 @@ export default function JuzList({
       }
       setOfflineJuzSet(ready);
     } catch {
-      // Ignore cache status errors
+      // Abaikan error pemeriksaan cache
     }
   }, []);
 
@@ -128,41 +122,81 @@ export default function JuzList({
     for (const juz of JUZS) {
       const prog = getJuzProgress(juz.juz, profile);
       if (prog.isComplete) completedJuzCount += 1;
-      if (enabledSet.has(juz.juz)) {
-        totalStars += prog.totalStars;
-        maxStars += prog.maxStars;
-      }
+      totalStars += prog.totalStars;
+      maxStars += prog.maxStars;
       stats.set(juz.juz, prog);
     }
 
     return { stats, completedJuzCount, totalStars, maxStars };
-  }, [profile, enabledSet]);
+  }, [profile]);
+
+  // Temukan bagian terakhir atau titik mulai yang direkomendasikan ("Lanjutkan: ...")
+  const resumeTarget = useMemo(() => {
+    const juzOrder = [...JUZS].sort((a, b) => b.juz - a.juz);
+    for (const juzObj of juzOrder) {
+      for (const seg of juzObj.segments) {
+        const segProg = getSegmentProgress(seg, profile);
+        if (segProg.doneStages > 0 && !segProg.isComplete) {
+          const surah = getSurah(seg.surahId);
+          return {
+            juz: juzObj.juz,
+            segment: {
+              surahId: seg.surahId,
+              fromVerse: seg.fromVerse,
+              toVerse: seg.toVerse,
+              juz: juzObj.juz,
+            },
+            label: `Lanjutkan: Juz ${juzObj.juz}, ${surah?.nameSimple || 'Surat'} bagian ${
+              segProg.doneStages + 1
+            }`,
+          };
+        }
+      }
+    }
+
+    const juz30 = JUZS.find((j) => j.juz === 30) || JUZS[JUZS.length - 1];
+    const firstSeg = juz30?.segments?.[0];
+    const firstSurah = firstSeg ? getSurah(firstSeg.surahId) : null;
+    return {
+      juz: 30,
+      segment: firstSeg
+        ? {
+            surahId: firstSeg.surahId,
+            fromVerse: firstSeg.fromVerse,
+            toVerse: firstSeg.toVerse,
+            juz: 30,
+          }
+        : null,
+      label: `Lanjutkan: Juz 30, ${firstSurah?.nameSimple || 'An-Naba'} bagian 1`,
+    };
+  }, [profile]);
 
   const overallPct = Math.round((juzProgressStats.completedJuzCount / JUZS.length) * 100);
 
   return (
-    <SkyBackground showHills>
-      <div className="flex-1 flex flex-col pb-8">
+    <AppShell>
+      <div className="flex-1 flex flex-col pb-10">
         <PlayerHeader
           profile={profile}
-          subtitle={`★ ${juzProgressStats.totalStars}/${juzProgressStats.maxStars} Bintang`}
+          subtitle={`${juzProgressStats.totalStars} dari ${juzProgressStats.maxStars} bintang`}
           onEditProfile={onEditProfile}
           onToggleSfx={onToggleSfx}
+          onOpenSettings={onOpenSettings}
         >
-          <div className="bg-white/90 rounded-2xl p-2.5 border-2 border-sky-200 shadow-sm">
-            <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
-              <span className="text-slate-700">Progres Al-Qur'an</span>
-              <span className="text-emerald-600">
-                {juzProgressStats.completedJuzCount}/30 Juz Selesai
+          <div className="bg-halaman rounded-card p-3 border border-daun">
+            <div className="flex items-center justify-between text-sm font-semibold mb-2">
+              <span className="text-tinta">Progres Al-Qur&apos;an</span>
+              <span className="text-sampul-gelap">
+                {juzProgressStats.completedJuzCount}/30 juz selesai
               </span>
             </div>
-            <div className="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden p-0.5">
+            <div className="w-full h-3 bg-daun/60 rounded-chip overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full transition-all duration-500"
+                className="h-full bg-sampul rounded-chip transition-all duration-300"
                 style={{
                   width: `${Math.max(
                     overallPct,
-                    juzProgressStats.completedJuzCount > 0 ? 5 : 0
+                    juzProgressStats.completedJuzCount > 0 ? 4 : 0
                   )}%`,
                 }}
               />
@@ -170,47 +204,82 @@ export default function JuzList({
           </div>
         </PlayerHeader>
 
-        {/* Back & Sort Controls */}
-        <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2">
-            {onBackToHub && (
-              <button
-                type="button"
-                onClick={() => {
-                  audioManager.playClick();
-                  onBackToHub();
-                }}
-                className="btn-3d inline-flex items-center gap-1 bg-white hover:bg-sky-50 px-2.5 py-1.5 rounded-xl border-2 border-sky-300 border-b-4 text-xs font-extrabold text-sky-800 shadow-sm"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Beranda</span>
-              </button>
-            )}
-            <h2 className="text-base font-black text-slate-800">Pilih Juz (1–30)</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              audioManager.playClick();
-              onToggleSortOrder();
-            }}
-            className="btn-3d inline-flex items-center gap-1.5 bg-white hover:bg-sky-50 px-3 py-1.5 rounded-xl border-2 border-sky-300 border-b-4 text-xs font-extrabold text-sky-800 shadow-sm"
-          >
-            <ArrowUpDown className="w-3.5 h-3.5 text-sky-600" />
-            <span>{profile.sortOrder === 'desc' ? 'Juz 30 → 1' : 'Juz 1 → 30'}</span>
-          </button>
-        </div>
+        <main className="px-4 pt-4 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-4">
+          {/* Kartu Lanjutkan */}
+          {resumeTarget && (
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.playClick();
+                if (onContinueSegment && resumeTarget.segment) {
+                  onContinueSegment(resumeTarget.segment);
+                } else {
+                  onSelectJuz(resumeTarget.juz);
+                }
+              }}
+              className="w-full min-h-[60px] bg-daun/65 hover:bg-daun border-2 border-sampul rounded-card p-4 flex items-center justify-between gap-3 text-left transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-card bg-sampul text-white flex items-center justify-center shrink-0">
+                  <Play className="w-5 h-5 fill-white" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-sm font-medium text-sampul-gelap">
+                    Terakhir dipelajari
+                  </span>
+                  <span className="block text-base font-bold text-tinta truncate">
+                    {resumeTarget.label}
+                  </span>
+                </div>
+              </div>
+              <span className="text-sm font-bold text-sampul-gelap shrink-0">
+                Buka
+              </span>
+            </button>
+          )}
 
-        {/* 30 Juz Cards */}
-        <main className="px-4 flex-1 flex flex-col">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+          {/* Bar Kontrol Kembali & Urutan */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              {onBackToHub && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.playClick();
+                    onBackToHub();
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[48px] bg-white hover:bg-daun/40 px-3.5 rounded-card border border-daun text-sm font-semibold text-tinta transition"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Beranda</span>
+                </button>
+              )}
+              <h1 className="text-lg font-bold text-tinta">Daftar Juz (1–30)</h1>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.playClick();
+                onToggleSortOrder();
+              }}
+              className="inline-flex items-center gap-1.5 min-h-[48px] bg-white hover:bg-daun/40 px-3.5 rounded-card border border-daun text-sm font-semibold text-tinta transition"
+            >
+              <ArrowUpDown className="w-4 h-4 text-sampul shrink-0" />
+              <span>
+                {profile.sortOrder === 'desc' ? 'Urutan: 30 ke 1' : 'Urutan: 1 ke 30'}
+              </span>
+            </button>
+          </div>
+
+          {/* Daftar 30 Juz (divide-y divide-daun, semua terbuka) */}
+          <div className="bg-white rounded-page border border-daun divide-y divide-daun overflow-hidden">
             {sortedJuzs.map((juz) => {
-              const isEnabled = enabledSet.has(juz.juz);
               const isJuz30 = juz.juz === 30;
               const firstSeg = juz.segments[0];
               const firstSurah = firstSeg ? getSurah(firstSeg.surahId) : null;
               const startLabel = firstSurah
-                ? `${firstSurah.nameSimple} ${firstSeg.fromVerse}`
+                ? `${firstSurah.nameSimple} ayat ${firstSeg.fromVerse}`
                 : juz.firstVerseKey;
               const prog = juzProgressStats.stats.get(juz.juz) || {
                 doneStages: 0,
@@ -224,161 +293,107 @@ export default function JuzList({
               const errText = downloadError[juz.juz];
 
               return (
-                <div
-                  key={juz.juz}
-                  className={`w-full rounded-2xl p-3 border-2 border-b-[5px] shadow-sm transition flex flex-col gap-2 ${
-                    !isEnabled
-                      ? 'bg-slate-100/85 border-slate-200 opacity-70'
-                      : prog.isComplete
-                      ? 'bg-emerald-50/95 border-emerald-300'
-                      : isJuz30
-                      ? 'bg-white border-emerald-400 ring-2 ring-emerald-200/70'
-                      : 'bg-white/95 border-sky-200'
-                  }`}
-                >
+                <div key={juz.juz} className="p-4 space-y-3">
                   <button
                     type="button"
-                    disabled={!isEnabled}
                     onClick={() => {
-                      if (!isEnabled) return;
                       audioManager.playClick();
                       onSelectJuz(juz.juz);
                     }}
-                    className={`w-full text-left flex flex-col gap-2 ${
-                      isEnabled ? 'cursor-pointer' : 'cursor-not-allowed'
-                    }`}
+                    className="w-full min-h-[56px] text-left flex flex-col gap-2.5 hover:opacity-90 transition"
                   >
-                    <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-base shrink-0 border-2 ${
-                            !isEnabled
-                              ? 'bg-slate-200 text-slate-500 border-slate-300'
-                              : prog.isComplete || isJuz30
-                              ? 'bg-emerald-500 text-white border-emerald-600'
-                              : 'bg-sky-100 text-sky-800 border-sky-200'
+                          className={`w-11 h-11 rounded-card flex items-center justify-center font-bold text-base shrink-0 ${
+                            prog.isComplete || isJuz30
+                              ? 'bg-sampul text-white'
+                              : 'bg-daun text-sampul-gelap'
                           }`}
                         >
-                          {isEnabled ? juz.juz : <Lock className="w-4 h-4" />}
+                          {juz.juz}
                         </div>
 
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-black text-slate-800 text-base">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-tinta text-base">
                               Juz {juz.juz}
                             </span>
                             {isJuz30 && (
-                              <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full">
-                                <Sparkles className="w-3 h-3 text-amber-500" />
-                                Mulai di sini
-                              </span>
-                            )}
-                            {!isEnabled && (
-                              <span className="inline-flex items-center gap-1 bg-slate-200 text-slate-600 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
-                                Segera hadir
+                              <span className="bg-emas/15 text-tinta border border-emas text-sm font-semibold px-2.5 py-0.5 rounded-chip">
+                                Mulai dari sini
                               </span>
                             )}
                           </div>
-                          <p className="text-xs font-bold text-slate-500 truncate">
-                            {startLabel} • {juz.segments.length} bagian • {juz.versesCount} ayat
+                          <p className="text-sm text-tinta/75 truncate">
+                            {startLabel}, {juz.segments.length} bagian, {juz.versesCount} ayat
                           </p>
                         </div>
                       </div>
 
-                      {isEnabled && (
-                        <div className="shrink-0 text-right">
-                          <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            <BookOpen className="w-3 h-3" />
+                      <div className="shrink-0">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-sampul-gelap bg-daun/65 px-3 py-1 rounded-chip">
+                          <BookOpen className="w-4 h-4 shrink-0" />
+                          <span>
                             {prog.doneStages}/{prog.totalStages}
                           </span>
-                        </div>
-                      )}
+                        </span>
+                      </div>
                     </div>
 
-                    {isEnabled && (
-                      <div className="w-full h-2 bg-slate-200/90 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full transition-all duration-500"
-                          style={{ width: `${prog.pct}%` }}
-                        />
-                      </div>
-                    )}
+                    <div className="w-full h-2 bg-halaman rounded-chip overflow-hidden border border-daun/70">
+                      <div
+                        className="h-full bg-sampul rounded-chip transition-all duration-300"
+                        style={{ width: `${prog.pct}%` }}
+                      />
+                    </div>
                   </button>
 
-                  {isEnabled && (
-                    <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-slate-100">
-                      {errText ? (
-                        <span className="text-[11px] font-bold text-rose-500 truncate">
-                          {errText}
-                        </span>
-                      ) : (
-                        <span className="text-[11px] font-bold text-slate-400">
-                          {isOffline ? 'Siap dimainkan tanpa internet' : 'Simpan di perangkat'}
-                        </span>
-                      )}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    {errText ? (
+                      <span className="text-sm font-medium text-koreksi">
+                        {errText}
+                      </span>
+                    ) : (
+                      <span className="text-sm text-tinta/70">
+                        {isOffline
+                          ? 'Siap dimainkan tanpa internet'
+                          : 'Belum tersimpan lengkap di perangkat'}
+                      </span>
+                    )}
 
-                      {isOffline ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 bg-emerald-100/80 border border-emerald-200 px-2.5 py-1 rounded-xl shrink-0">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Offline ✓
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isDownloading}
-                          onClick={() => handleDownloadJuz(juz.juz)}
-                          className="btn-3d inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-800 bg-sky-50 hover:bg-sky-100 disabled:opacity-75 border border-sky-200 border-b-2 px-2.5 py-1 rounded-xl shrink-0"
-                        >
-                          {isDownloading ? (
-                            <>
-                              <Loader2 className="w-3 h-3 animate-spin text-sky-600" />
-                              <span>{dlPct}%</span>
-                            </>
-                          ) : (
-                            <>
-                              <Download className="w-3 h-3 text-sky-600" />
-                              <span>Unduh untuk offline</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  )}
+                    {isOffline ? (
+                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-sampul-gelap bg-daun/60 px-3 py-1.5 rounded-chip shrink-0">
+                        <CheckCircle2 className="w-4 h-4 text-sampul shrink-0" />
+                        <span>Tersimpan offline</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isDownloading}
+                        onClick={() => handleDownloadJuz(juz.juz)}
+                        className="inline-flex items-center gap-1.5 min-h-[48px] text-sm font-semibold text-tinta bg-halaman hover:bg-daun/50 disabled:opacity-75 border border-daun px-3.5 rounded-card shrink-0 transition"
+                      >
+                        {isDownloading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin text-sampul" />
+                            <span>Mengunduh {dlPct}%</span>
+                          </>
+                        ) : (
+                          <>
+                            <Download className="w-4 h-4 text-sampul" />
+                            <span>Unduh untuk offline</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
-
-          <div className="pt-6 pb-6 flex justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                audioManager.playClick();
-                setShowResetConfirm(true);
-              }}
-              className="btn-3d inline-flex items-center gap-2 bg-white/95 hover:bg-rose-50 text-rose-600 font-extrabold text-sm px-5 py-2.5 rounded-2xl border-2 border-rose-300 border-b-4 shadow-sm"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Reset Progres</span>
-            </button>
-          </div>
         </main>
       </div>
-
-      {showResetConfirm && (
-        <ConfirmResetModal
-          playerName={profile.name}
-          onCancel={() => {
-            audioManager.playClick();
-            setShowResetConfirm(false);
-          }}
-          onConfirm={() => {
-            audioManager.playWrong();
-            setShowResetConfirm(false);
-            onResetProgress();
-          }}
-        />
-      )}
-    </SkyBackground>
+    </AppShell>
   );
 }

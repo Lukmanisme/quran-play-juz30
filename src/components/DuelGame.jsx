@@ -8,8 +8,9 @@ import {
   Swords,
   Users,
   Volume2,
+  X,
 } from 'lucide-react';
-import SkyBackground from './SkyBackground.jsx';
+import AppShell from './AppShell.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import QuizDataService from '../services/QuizDataService.js';
 import { generateSambungQuestions } from '../services/QuizEngine.js';
@@ -48,7 +49,10 @@ export default function DuelGame({
   onBack,
   onEditProfile,
   onToggleSfx,
+  onOpenSettings,
 }) {
+  const arabicSize = profile?.arabicSize || (profile?.audienceMode === 'dewasa' ? 28 : 32);
+
   const [hostName, setHostName] = useState(profile.name || 'Host');
   const [joinName, setJoinName] = useState(profile.name || 'Pemain');
   const [joinCode, setJoinCode] = useState('');
@@ -97,7 +101,7 @@ export default function DuelGame({
         const fresh = await duelApi(`state?kode=${encodeURIComponent(room.kode)}`);
         applyRoomUpdate(fresh);
       } catch {
-        // Abaikan polling error sementara
+        // Abaikan error polling sementara
       }
     }, 2000);
     return () => clearInterval(timer);
@@ -168,7 +172,7 @@ export default function DuelGame({
     } catch (err) {
       setErrorMsg(
         err?.message ||
-          'Server Duel tidak terjangkau. Pastikan mengakses lewat WeCHIP (quranplay.lukmanisme.my.id).'
+          'Server Duel tidak terjangkau. Pastikan mengakses lewat quranplay.lukmanisme.my.id.'
       );
     } finally {
       setBusy(false);
@@ -178,7 +182,7 @@ export default function DuelGame({
   const handleJoinRoom = async () => {
     const code = joinCode.trim().toUpperCase();
     if (!code) {
-      setErrorMsg('Masukkan kode room 5 huruf.');
+      setErrorMsg('Masukkan kode room lima huruf.');
       return;
     }
     setErrorMsg('');
@@ -254,9 +258,10 @@ export default function DuelGame({
       if (!chosen) return;
 
       const isOk = Boolean(chosen.benar);
-      if (profile.sfxEnabled) {
-        if (isOk) audioManager.playCorrect();
-        else audioManager.playWrong();
+      if (isOk && profile.sfxEnabled) {
+        audioManager.playCorrect();
+      } else if (!isOk && typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate(40);
       }
 
       const nextSkor = skor + (isOk ? 10 : 0);
@@ -319,36 +324,36 @@ export default function DuelGame({
   };
 
   const renderScoreboard = (peserta = [], totalSoal = 0) => (
-    <div className="overflow-x-auto rounded-2xl border border-sky-200 bg-sky-50/50">
-      <table className="w-full text-xs text-left">
-        <thead className="bg-sky-100 text-sky-900 font-black">
+    <div className="overflow-x-auto rounded-card border border-daun bg-halaman">
+      <table className="w-full text-sm text-left">
+        <thead className="bg-daun/70 text-tinta font-bold">
           <tr>
-            <th className="px-2.5 py-2">#</th>
-            <th className="px-2.5 py-2">Pemain</th>
-            <th className="px-2.5 py-2">Skor</th>
-            <th className="px-2.5 py-2">Durasi</th>
-            <th className="px-2.5 py-2">Progres</th>
-            <th className="px-2.5 py-2">Status</th>
+            <th className="px-3 py-2.5">#</th>
+            <th className="px-3 py-2.5">Pemain</th>
+            <th className="px-3 py-2.5">Skor</th>
+            <th className="px-3 py-2.5">Durasi</th>
+            <th className="px-3 py-2.5">Progres</th>
+            <th className="px-3 py-2.5">Status</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-sky-100">
+        <tbody className="divide-y divide-daun bg-white">
           {peserta.map((pt, rankIdx) => (
-            <tr key={pt.nama} className="font-bold text-slate-700">
-              <td className="px-2.5 py-2 font-black text-sky-700">{rankIdx + 1}</td>
-              <td className="px-2.5 py-2 font-black text-slate-800">{pt.nama}</td>
-              <td className="px-2.5 py-2">{pt.skor}</td>
-              <td className="px-2.5 py-2 whitespace-nowrap text-slate-600">
+            <tr key={pt.nama} className="font-medium text-tinta">
+              <td className="px-3 py-2.5 font-bold text-sampul-gelap">{rankIdx + 1}</td>
+              <td className="px-3 py-2.5 font-bold text-tinta">{pt.nama}</td>
+              <td className="px-3 py-2.5">{pt.skor}</td>
+              <td className="px-3 py-2.5 whitespace-nowrap text-tinta/75">
                 {formatDurationMs(pt.durasi_ms)}
               </td>
-              <td className="px-2.5 py-2">
+              <td className="px-3 py-2.5">
                 {totalSoal ? `${pt.progres}/${totalSoal}` : pt.progres}
               </td>
-              <td className="px-2.5 py-2">
+              <td className="px-3 py-2.5">
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  className={`inline-block px-2.5 py-0.5 rounded-chip text-sm font-semibold ${
                     pt.selesai
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-amber-100 text-amber-800'
+                      ? 'bg-daun text-sampul-gelap'
+                      : 'bg-emas/15 text-tinta border border-emas'
                   }`}
                 >
                   {pt.selesai ? 'Selesai' : 'Main'}
@@ -362,17 +367,18 @@ export default function DuelGame({
   );
 
   return (
-    <SkyBackground showHills>
-      <div className="flex-1 flex flex-col pb-8">
+    <AppShell wide>
+      <div className="flex-1 flex flex-col pb-10">
         <PlayerHeader
           profile={profile}
           subtitle="Mode Duel Room"
           onEditProfile={onEditProfile}
           onToggleSfx={onToggleSfx}
+          onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-3 flex-1 flex flex-col max-w-3xl w-full mx-auto space-y-3">
-          <div className="flex items-center justify-between gap-2">
+        <main className="px-4 pt-4 flex-1 flex flex-col max-w-3xl w-full mx-auto space-y-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => {
@@ -380,52 +386,52 @@ export default function DuelGame({
                 if (room) leaveRoom();
                 else onBack();
               }}
-              className="btn-3d inline-flex items-center gap-1 bg-white hover:bg-sky-50 px-3 py-1.5 rounded-xl border-2 border-sky-300 border-b-4 text-xs font-extrabold text-sky-800 shadow-sm"
+              className="inline-flex items-center gap-1.5 min-h-[48px] bg-white hover:bg-daun/40 px-3.5 rounded-card border border-daun text-sm font-semibold text-tinta transition"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{room ? 'Keluar Room' : 'Beranda'}</span>
+              <ArrowLeft className="w-4 h-4" />
+              <span>{room ? 'Keluar room' : 'Beranda'}</span>
             </button>
-            <h1 className="text-base font-black text-slate-800 flex items-center gap-1.5">
-              <Swords className="w-4 h-4 text-rose-500" />
+            <h1 className="text-lg font-bold text-tinta flex items-center gap-2">
+              <Swords className="w-5 h-5 text-bantuan" />
               <span>Duel Lokal Multi-Perangkat</span>
             </h1>
           </div>
 
           {errorMsg && (
-            <p className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5">
+            <p className="text-sm font-semibold text-koreksi bg-koreksi/10 border border-koreksi rounded-card px-4 py-3">
               {errorMsg}
             </p>
           )}
 
           {!room ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Buat Room */}
-              <div className="bg-white/95 rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-lg p-4 space-y-3">
-                <h2 className="text-base font-black text-slate-800">Buat Room Duel</h2>
-                <p className="text-xs font-bold text-slate-500">
+              <div className="bg-white rounded-page border border-daun p-5 space-y-3.5">
+                <h2 className="text-lg font-bold text-tinta">Buat Room Duel</h2>
+                <p className="text-sm text-tinta/75">
                   Semua peserta mengerjakan paket soal yang sama secara bersamaan.
                 </p>
 
-                <label className="block">
-                  <span className="block text-xs font-extrabold text-slate-600 mb-1">
+                <label className="block space-y-1">
+                  <span className="block text-sm font-semibold text-tinta">
                     Nama Anda
                   </span>
                   <input
                     value={hostName}
                     onChange={(e) => setHostName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm"
+                    className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-base text-tinta"
                   />
                 </label>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="block">
-                    <span className="block text-xs font-extrabold text-slate-600 mb-1">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block space-y-1">
+                    <span className="block text-sm font-semibold text-tinta">
                       Juz
                     </span>
                     <select
                       value={juz}
                       onChange={(e) => setJuz(Number(e.target.value))}
-                      className="w-full px-2.5 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-xs"
+                      className="w-full min-h-[48px] px-2.5 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                     >
                       {Array.from({ length: 30 }, (_, i) => 30 - i).map((n) => (
                         <option key={n} value={n}>
@@ -435,14 +441,14 @@ export default function DuelGame({
                     </select>
                   </label>
 
-                  <label className="block">
-                    <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                      Jumlah Soal
+                  <label className="block space-y-1">
+                    <span className="block text-sm font-semibold text-tinta">
+                      Jumlah soal
                     </span>
                     <select
                       value={panjang}
                       onChange={(e) => setPanjang(Number(e.target.value))}
-                      className="w-full px-2.5 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-xs"
+                      className="w-full min-h-[48px] px-2.5 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                     >
                       <option value={5}>5 soal</option>
                       <option value={10}>10 soal</option>
@@ -451,19 +457,19 @@ export default function DuelGame({
                   </label>
                 </div>
 
-                <label className="block">
-                  <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                    Tingkat Kesulitan
+                <label className="block space-y-1">
+                  <span className="block text-sm font-semibold text-tinta">
+                    Tingkat kesulitan
                   </span>
                   <select
                     value={tingkat}
                     onChange={(e) => setTingkat(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-xs"
+                    className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                   >
                     <option value="mudah">Mudah</option>
                     <option value="sedang">Sedang</option>
                     <option value="sulit">Sulit</option>
-                    {juz === 30 && <option value="mirip">Mirip (Lafal Serupa)</option>}
+                    {juz === 30 && <option value="mirip">Mirip (lafal serupa)</option>}
                   </select>
                 </label>
 
@@ -471,41 +477,41 @@ export default function DuelGame({
                   type="button"
                   disabled={busy}
                   onClick={handleCreateRoom}
-                  className="btn-3d w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-sm border-2 border-emerald-600 border-b-4 flex items-center justify-center gap-2"
+                  className="w-full min-h-[48px] py-3 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base flex items-center justify-center gap-2 transition"
                 >
-                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                  <span>Buat Room Baru</span>
+                  {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Play className="w-4 h-4" />}
+                  <span>Buat room baru</span>
                 </button>
               </div>
 
               {/* Gabung Room */}
-              <div className="bg-white/95 rounded-3xl border-2 border-rose-200 border-b-[6px] shadow-lg p-4 space-y-3">
-                <h2 className="text-base font-black text-slate-800">Gabung Room Duel</h2>
-                <p className="text-xs font-bold text-slate-500">
-                  Masukkan kode 5 huruf dari pembuat room.
+              <div className="bg-white rounded-page border border-daun p-5 space-y-3.5">
+                <h2 className="text-lg font-bold text-tinta">Gabung Room Duel</h2>
+                <p className="text-sm text-tinta/75">
+                  Masukkan kode lima huruf dari pembuat room.
                 </p>
 
-                <label className="block">
-                  <span className="block text-xs font-extrabold text-slate-600 mb-1">
+                <label className="block space-y-1">
+                  <span className="block text-sm font-semibold text-tinta">
                     Nama Anda
                   </span>
                   <input
                     value={joinName}
                     onChange={(e) => setJoinName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm"
+                    className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-base text-tinta"
                   />
                 </label>
 
-                <label className="block">
-                  <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                    Kode Room
+                <label className="block space-y-1">
+                  <span className="block text-sm font-semibold text-tinta">
+                    Kode room
                   </span>
                   <input
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                     placeholder="Contoh: A7K2M"
                     maxLength={8}
-                    className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-black text-base tracking-widest uppercase"
+                    className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-bold text-lg text-tinta"
                   />
                 </label>
 
@@ -513,24 +519,24 @@ export default function DuelGame({
                   type="button"
                   disabled={busy}
                   onClick={handleJoinRoom}
-                  className="btn-3d w-full py-3 rounded-2xl bg-rose-500 hover:bg-rose-400 text-white font-black text-sm border-2 border-rose-600 border-b-4 flex items-center justify-center gap-2"
+                  className="w-full min-h-[48px] py-3 rounded-card bg-bantuan hover:opacity-95 text-white font-semibold text-base flex items-center justify-center gap-2 transition"
                 >
-                  <Users className="w-4 h-4" />
-                  <span>Gabung Room</span>
+                  <Users className="w-5 h-5" />
+                  <span>Gabung room</span>
                 </button>
               </div>
             </div>
           ) : room.status === 'waiting' ? (
-            <div className="bg-white/95 rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-lg p-5 text-center space-y-4">
-              <div>
-                <span className="text-xs font-extrabold uppercase text-slate-500">
-                  Kode Room Duel • Ronde {room.round || 1}
+            <div className="bg-white rounded-page border border-daun p-5 text-center space-y-4">
+              <div className="space-y-2">
+                <span className="block text-sm font-semibold text-tinta/75">
+                  Kode room duel, Ronde {room.round || 1}
                 </span>
-                <div className="text-3xl font-black tracking-[0.25em] text-emerald-700 bg-emerald-50 border-2 border-emerald-300 rounded-2xl py-2.5 px-6 inline-block mt-1">
+                <div className="text-3xl font-bold text-sampul-gelap bg-daun/60 border border-sampul rounded-card py-2.5 px-6 inline-block">
                   {room.kode}
                 </div>
-                <p className="text-xs font-bold text-slate-500 mt-2">
-                  Juz {room.cakupan?.juz || 30} • Tingkat: {room.tingkat} • {room.panjang} soal
+                <p className="text-sm text-tinta/75">
+                  Juz {room.cakupan?.juz || 30}, tingkat {room.tingkat}, {room.panjang} soal
                 </p>
               </div>
 
@@ -541,33 +547,33 @@ export default function DuelGame({
                   <button
                     type="button"
                     onClick={handleStartDuel}
-                    className="btn-3d px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-sm border-2 border-emerald-600 border-b-4"
+                    className="min-h-[48px] px-6 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base transition"
                   >
-                    Mulai Duel Sekarang
+                    Mulai duel sekarang
                   </button>
                 ) : (
-                  <span className="text-xs font-black bg-amber-100 text-amber-800 px-3 py-2 rounded-xl">
+                  <span className="text-sm font-semibold bg-emas/15 text-tinta border border-emas px-4 py-2 rounded-card">
                     Menunggu host ({room.host_nama}) memulai...
                   </span>
                 )}
               </div>
             </div>
           ) : room.status === 'finished' || idx >= room.soal.length ? (
-            <div className="bg-white/95 rounded-3xl border-2 border-emerald-300 border-b-[6px] shadow-lg p-5 space-y-4">
+            <div className="bg-white rounded-page border-2 border-sampul p-5 space-y-4">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
-                  <h2 className="text-lg font-black text-slate-800">
-                    Klasemen Duel ({room.kode}) • Ronde {room.round || 1}
+                  <h2 className="text-lg font-bold text-tinta">
+                    Klasemen Duel ({room.kode}), Ronde {room.round || 1}
                   </h2>
-                  <p className="text-xs font-bold text-slate-500">
+                  <p className="text-sm text-tinta/75">
                     {room.status === 'finished'
                       ? 'Semua peserta telah selesai.'
-                      : 'Kamu sudah selesai. Menunggu peserta lain...'}
+                      : 'Anda sudah selesai. Menunggu peserta lain...'}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 text-xs font-black bg-sky-100 text-sky-800 px-3 py-1 rounded-full">
-                  <Clock className="w-3.5 h-3.5" />
-                  Waktumu: {formatDurationMs(elapsedMs)}
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold bg-daun text-sampul-gelap px-3.5 py-1.5 rounded-chip">
+                  <Clock className="w-4 h-4" />
+                  <span>Durasi Anda: {formatDurationMs(elapsedMs)}</span>
                 </span>
               </div>
 
@@ -582,18 +588,18 @@ export default function DuelGame({
                       audioManager.playClick();
                       handleRematch();
                     }}
-                    className="btn-3d inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-75 text-white font-black text-sm border-2 border-emerald-600 border-b-4"
+                    className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-card bg-sampul hover:bg-sampul-gelap disabled:opacity-75 text-white font-semibold text-base transition"
                   >
                     {rematchBusy ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <RotateCcw className="w-4 h-4" />
                     )}
-                    <span>Main Lagi? (Soal Baru)</span>
+                    <span>Main lagi (soal baru)</span>
                   </button>
                 ) : (
-                  <span className="text-xs font-black bg-amber-100 text-amber-800 px-3 py-2 rounded-xl">
-                    Menunggu host ({room.host_nama}) menekan Main Lagi...
+                  <span className="text-sm font-semibold bg-emas/15 text-tinta border border-emas px-3.5 py-2 rounded-card">
+                    Menunggu host ({room.host_nama}) memulai ulang...
                   </span>
                 )}
 
@@ -603,9 +609,9 @@ export default function DuelGame({
                     audioManager.playClick();
                     leaveRoom();
                   }}
-                  className="btn-3d px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700 border-2 border-slate-300 border-b-4"
+                  className="min-h-[48px] px-4 rounded-card bg-halaman hover:bg-daun/50 text-sm font-semibold text-tinta border border-daun transition"
                 >
-                  Keluar Room
+                  Keluar room
                 </button>
               </div>
             </div>
@@ -614,14 +620,14 @@ export default function DuelGame({
               const item = room.soal[idx];
               const answered = chosenIdx !== null;
               return (
-                <div className="bg-white/95 rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-lg p-4 space-y-4">
+                <div className="bg-white rounded-page border border-daun p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs font-black bg-rose-100 text-rose-800 px-3 py-1 rounded-full">
-                      Duel {room.kode} • Soal {idx + 1}/{room.soal.length}
+                    <span className="text-sm font-semibold bg-daun text-sampul-gelap px-3 py-1 rounded-chip">
+                      Duel {room.kode}, Soal {idx + 1} dari {room.soal.length}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-black bg-sky-100 text-sky-800 px-2.5 py-1 rounded-full">
-                      <Clock className="w-3.5 h-3.5" />
-                      {formatDurationMs(elapsedMs)}
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold bg-halaman border border-daun text-tinta px-3 py-1 rounded-chip">
+                      <Clock className="w-4 h-4 text-sampul" />
+                      <span>{formatDurationMs(elapsedMs)}</span>
                     </span>
                     <button
                       type="button"
@@ -630,12 +636,12 @@ export default function DuelGame({
                           globalAyahId: item.soal.g,
                         })
                       }
-                      className="btn-3d inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-100 text-sky-800 text-xs font-extrabold border border-sky-300"
+                      className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/50 text-tinta text-sm font-semibold border border-daun transition"
                     >
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>Putar</span>
+                      <Volume2 className="w-4 h-4 text-sampul" />
+                      <span>Dengarkan</span>
                     </button>
-                    <span className="text-xs font-black bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">
+                    <span className="text-sm font-semibold bg-daun/60 text-tinta px-3 py-1 rounded-chip">
                       Skor: {skor}
                     </span>
                   </div>
@@ -643,21 +649,25 @@ export default function DuelGame({
                   <div
                     dir="rtl"
                     lang="ar"
-                    className="bg-amber-50/70 border-2 border-amber-200 rounded-2xl p-4 text-center"
+                    className="mushaf-paper border-2 border-emas rounded-card p-5 text-center"
                   >
-                    <p className="font-arabic text-2xl sm:text-3xl leading-[2.1] text-slate-900">
+                    <p
+                      style={{ fontSize: `${arabicSize}px` }}
+                      className="font-quran leading-[2.2] text-tinta"
+                    >
                       {item.soal.t}
                     </p>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {item.pilihan.map((op, i) => {
                       const isThis = chosenIdx === i;
-                      let style = 'bg-white border-sky-200 hover:border-sky-400 text-slate-800';
+                      const isWrongOption = answered && isThis && !op.benar;
+                      let style = 'bg-white border-daun hover:bg-halaman text-tinta';
                       if (answered) {
-                        if (op.benar) style = 'bg-emerald-50 border-emerald-500 text-emerald-950';
-                        else if (isThis) style = 'bg-rose-50 border-rose-500 text-rose-900';
-                        else style = 'bg-slate-50 border-slate-200 text-slate-400 opacity-75';
+                        if (op.benar) style = 'bg-daun/60 border-sampul text-sampul-gelap';
+                        else if (isThis) style = 'bg-koreksi/10 border-koreksi text-koreksi animate-shake';
+                        else style = 'bg-halaman border-daun text-tinta/45';
                       }
                       return (
                         <button
@@ -665,15 +675,19 @@ export default function DuelGame({
                           type="button"
                           disabled={answered}
                           onClick={() => selectOption(i)}
-                          className={`btn-3d w-full rounded-2xl border-2 border-b-4 p-3 flex items-center justify-between gap-3 ${style}`}
+                          className={`w-full min-h-[60px] rounded-card border-2 p-3.5 flex items-center justify-between gap-3 transition ${style}`}
                         >
-                          <span className="w-7 h-7 rounded-xl bg-sky-100 text-sky-800 font-black text-xs flex items-center justify-center shrink-0">
-                            {i + 1}
+                          <span className="w-8 h-8 rounded-card bg-daun text-sampul-gelap font-bold text-sm flex items-center justify-center shrink-0">
+                            {isWrongOption ? (
+                              <X className="w-5 h-5 text-koreksi" strokeWidth={2.5} aria-hidden="true" />
+                            ) : (
+                              i + 1
+                            )}
                           </span>
                           <span
                             dir="rtl"
                             lang="ar"
-                            className="font-arabic text-xl leading-[1.9] flex-1 text-right"
+                            className="font-quran text-[24px] leading-[1.95] flex-1 text-right"
                           >
                             {op.t}
                           </span>
@@ -689,6 +703,6 @@ export default function DuelGame({
           )}
         </main>
       </div>
-    </SkyBackground>
+    </AppShell>
   );
 }

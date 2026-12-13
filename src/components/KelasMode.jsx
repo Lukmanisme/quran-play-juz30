@@ -6,7 +6,7 @@ import {
   Loader2,
   Volume2,
 } from 'lucide-react';
-import SkyBackground from './SkyBackground.jsx';
+import AppShell from './AppShell.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import { getSegmentsInJuz, getSurah } from '../data/quranIndex.js';
 import QuizDataService from '../services/QuizDataService.js';
@@ -18,7 +18,9 @@ export default function KelasMode({
   onBack,
   onEditProfile,
   onToggleSfx,
+  onOpenSettings,
 }) {
+  const arabicSize = profile?.arabicSize || (profile?.audienceMode === 'dewasa' ? 30 : 34);
   const [juz, setJuz] = useState(30);
   const [surahFilter, setSurahFilter] = useState('semua');
   const [arah, setArah] = useState('sesudah');
@@ -86,16 +88,17 @@ export default function KelasMode({
   const ansSurah = item ? getSurah(item.jawaban.s)?.nameSimple || `Surat ${item.jawaban.s}` : '';
 
   return (
-    <SkyBackground showHills>
-      <div className="flex-1 flex flex-col pb-8">
+    <AppShell wide>
+      <div className="flex-1 flex flex-col pb-10">
         <PlayerHeader
           profile={profile}
           subtitle="Mode Kelas (Proyektor)"
           onEditProfile={onEditProfile}
           onToggleSfx={onToggleSfx}
+          onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-3 flex-1 flex flex-col max-w-3xl w-full mx-auto space-y-3">
+        <main className="px-4 pt-4 flex-1 flex flex-col max-w-3xl w-full mx-auto space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <button
               type="button"
@@ -104,9 +107,9 @@ export default function KelasMode({
                 audioManager.playClick();
                 onBack();
               }}
-              className="btn-3d inline-flex items-center gap-1 bg-white hover:bg-sky-50 px-3 py-1.5 rounded-xl border-2 border-sky-300 border-b-4 text-xs font-extrabold text-sky-800 shadow-sm"
+              className="inline-flex items-center gap-1.5 min-h-[48px] bg-white hover:bg-daun/40 px-3.5 rounded-card border border-daun text-sm font-semibold text-tinta transition"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-4 h-4" />
               <span>Beranda</span>
             </button>
 
@@ -115,7 +118,7 @@ export default function KelasMode({
                 aria-label="Pilih Juz"
                 value={juz}
                 onChange={(e) => setJuz(Number(e.target.value))}
-                className="px-2.5 py-1.5 rounded-xl bg-white border-2 border-sky-300 text-xs font-extrabold text-slate-800"
+                className="min-h-[48px] px-3 rounded-card bg-white border border-daun text-sm font-semibold text-tinta"
               >
                 {Array.from({ length: 30 }, (_, idx) => 30 - idx).map((n) => (
                   <option key={n} value={n}>
@@ -128,7 +131,7 @@ export default function KelasMode({
                 aria-label="Pilih Surat"
                 value={surahFilter}
                 onChange={(e) => setSurahFilter(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl bg-white border-2 border-sky-300 text-xs font-extrabold text-slate-800 max-w-[180px]"
+                className="min-h-[48px] px-3 rounded-card bg-white border border-daun text-sm font-semibold text-tinta max-w-[200px]"
               >
                 <option value="semua">Seluruh Juz {juz}</option>
                 {segmentsInJuz.map((seg) => (
@@ -142,7 +145,7 @@ export default function KelasMode({
                 aria-label="Arah Soal"
                 value={arah}
                 onChange={(e) => setArah(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl bg-white border-2 border-sky-300 text-xs font-extrabold text-slate-800"
+                className="min-h-[48px] px-3 rounded-card bg-white border border-daun text-sm font-semibold text-tinta"
               >
                 <option value="sesudah">Ayat Sesudahnya</option>
                 <option value="sebelum">Ayat Sebelumnya</option>
@@ -151,30 +154,34 @@ export default function KelasMode({
           </div>
 
           {loading ? (
-            <div className="bg-white/95 rounded-3xl border-2 border-sky-200 p-10 flex flex-col items-center justify-center gap-2">
-              <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
-              <span className="text-sm font-black text-slate-700">Menyiapkan ayat...</span>
+            <div className="bg-white rounded-page border border-daun p-10 flex flex-col items-center justify-center gap-3">
+              <Loader2 className="w-9 h-9 animate-spin text-sampul" />
+              <span className="text-base font-bold text-tinta">Menyiapkan ayat...</span>
             </div>
           ) : errorMsg ? (
-            <div className="bg-white/95 rounded-3xl border-2 border-rose-200 p-6 text-center">
-              <p className="text-sm font-bold text-rose-600 mb-3">{errorMsg}</p>
+            <div className="bg-white rounded-page border border-koreksi p-6 text-center space-y-3">
+              <p className="text-base font-semibold text-koreksi">{errorMsg}</p>
               <button
                 type="button"
                 onClick={loadQuestion}
-                className="btn-3d px-4 py-2 rounded-xl bg-emerald-500 text-white text-xs font-black"
+                className="min-h-[48px] px-5 rounded-card bg-sampul text-white text-sm font-semibold"
               >
-                Coba Lagi
+                Coba lagi
               </button>
             </div>
           ) : item ? (
-            <div className="bg-white/95 rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-xl p-5 space-y-4">
+            <div className="bg-white rounded-page border border-daun p-5 space-y-4">
               {/* Soal */}
-              <div className="bg-amber-50/70 border-2 border-amber-200 rounded-2xl p-4 sm:p-6 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black bg-sky-100 text-sky-800 px-3 py-1 rounded-full">
-                    {promptSurah} : Ayat {item.soal.a} •{' '}
-                    {arah === 'sebelum' ? 'Ayat Sebelumnya?' : 'Ayat Sesudahnya?'}
-                  </span>
+              <div className="mushaf-paper border-2 border-emas rounded-card p-5 sm:p-6 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold bg-daun text-sampul-gelap px-3 py-1 rounded-chip">
+                      {promptSurah}, Ayat {item.soal.a}
+                    </span>
+                    <span className="text-sm font-medium bg-white border border-daun text-tinta px-3 py-1 rounded-chip">
+                      {arah === 'sebelum' ? 'Ayat sebelumnya' : 'Ayat sesudahnya'}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
@@ -182,17 +189,18 @@ export default function KelasMode({
                         globalAyahId: item.soal.g,
                       })
                     }
-                    className="btn-3d inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border-2 border-sky-300 border-b-4 text-xs font-extrabold text-sky-800"
+                    className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-white hover:bg-daun/40 border border-daun text-sm font-semibold text-tinta transition"
                   >
-                    <Volume2 className="w-4 h-4" />
-                    <span>Putar Soal</span>
+                    <Volume2 className="w-4 h-4 text-sampul" />
+                    <span>Dengarkan soal</span>
                   </button>
                 </div>
 
                 <p
                   dir="rtl"
                   lang="ar"
-                  className="font-arabic text-2xl sm:text-4xl leading-[2.15] text-center text-slate-900"
+                  style={{ fontSize: `${Math.max(arabicSize, 30)}px` }}
+                  className="font-quran leading-[2.2] text-center text-tinta"
                 >
                   {item.soal.t}
                 </p>
@@ -200,10 +208,10 @@ export default function KelasMode({
 
               {/* Jawaban */}
               {revealed && (
-                <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 sm:p-6 space-y-3 animate-pop-in">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-black bg-emerald-500 text-white px-3 py-1 rounded-full">
-                      Jawaban: {ansSurah} Ayat {item.jawaban.a}
+                <div className="bg-daun/45 border-2 border-sampul rounded-card p-5 sm:p-6 space-y-3 animate-pop-in">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-sm font-semibold bg-sampul text-white px-3 py-1 rounded-chip">
+                      Jawaban: {ansSurah}, Ayat {item.jawaban.a}
                     </span>
                     <button
                       type="button"
@@ -212,24 +220,25 @@ export default function KelasMode({
                           globalAyahId: item.jawaban.g,
                         })
                       }
-                      className="btn-3d inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border-2 border-emerald-300 border-b-4 text-xs font-extrabold text-emerald-800"
+                      className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-white hover:bg-daun/50 border border-sampul/40 text-sm font-semibold text-sampul-gelap transition"
                     >
                       <Volume2 className="w-4 h-4" />
-                      <span>Putar Jawaban</span>
+                      <span>Dengarkan jawaban</span>
                     </button>
                   </div>
 
                   <p
                     dir="rtl"
                     lang="ar"
-                    className="font-arabic text-2xl sm:text-4xl leading-[2.15] text-center text-emerald-950"
+                    style={{ fontSize: `${Math.max(arabicSize, 30)}px` }}
+                    className="font-quran leading-[2.2] text-center text-sampul-gelap"
                   >
                     {item.jawaban.t}
                   </p>
                 </div>
               )}
 
-              {/* Actions */}
+              {/* Aksi */}
               <div className="flex items-center justify-center gap-3 pt-1 flex-wrap">
                 {!revealed && (
                   <button
@@ -242,10 +251,10 @@ export default function KelasMode({
                         });
                       }
                     }}
-                    className="btn-3d inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-sm border-2 border-emerald-600 border-b-[5px]"
+                    className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base transition"
                   >
                     <Eye className="w-4 h-4" />
-                    <span>Buka Jawaban</span>
+                    <span>Buka jawaban</span>
                   </button>
                 )}
 
@@ -255,13 +264,13 @@ export default function KelasMode({
                     audioManager.playClick();
                     loadQuestion();
                   }}
-                  className={`btn-3d inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-sm border-2 border-b-[5px] ${
+                  className={`inline-flex items-center gap-2 min-h-[48px] px-5 rounded-card font-semibold text-base border transition ${
                     revealed
-                      ? 'bg-emerald-500 hover:bg-emerald-400 text-white border-emerald-600'
-                      : 'bg-sky-100 hover:bg-sky-200 text-sky-900 border-sky-300'
+                      ? 'bg-sampul hover:bg-sampul-gelap text-white border-sampul'
+                      : 'bg-halaman hover:bg-daun/50 text-tinta border-daun'
                   }`}
                 >
-                  <span>Soal Berikutnya</span>
+                  <span>Soal berikutnya</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -269,6 +278,6 @@ export default function KelasMode({
           ) : null}
         </main>
       </div>
-    </SkyBackground>
+    </AppShell>
   );
 }

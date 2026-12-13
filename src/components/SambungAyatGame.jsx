@@ -3,15 +3,15 @@ import {
   ArrowLeft,
   ChevronRight,
   Coins,
-  Flame,
   Loader2,
   Play,
   RotateCcw,
+  Settings,
   Trophy,
   Volume2,
   X,
 } from 'lucide-react';
-import SkyBackground from './SkyBackground.jsx';
+import AppShell from './AppShell.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import { getSegmentsInJuz, getSurah } from '../data/quranIndex.js';
 import QuizDataService from '../services/QuizDataService.js';
@@ -30,9 +30,14 @@ export default function SambungAyatGame({
   onBack,
   onEditProfile,
   onToggleSfx,
+  onOpenSettings,
   onRecordAnswer,
   onCompleteSession,
+  onRecordMurajaahAyahs,
 }) {
+  const audienceMode = profile?.audienceMode === 'dewasa' ? 'dewasa' : 'anak';
+  const arabicSize = profile?.arabicSize || (audienceMode === 'anak' ? 32 : 28);
+
   const [juz, setJuz] = useState(30);
   const [cakupanTipe, setCakupanTipe] = useState('juz'); // 'juz' | 'surah' | 'rentang' | 'salah'
   const [surahId, setSurahId] = useState(78);
@@ -123,7 +128,7 @@ export default function SambungAyatGame({
         startedAt: Date.now(),
       });
     } catch (err) {
-      setErrorMsg(err?.message || 'Gagal memuat ayat. Periksa koneksi internetmu.');
+      setErrorMsg(err?.message || 'Gagal memuat ayat. Periksa koneksi internet.');
     } finally {
       setLoading(false);
     }
@@ -149,6 +154,10 @@ export default function SambungAyatGame({
 
       const isCorrect = Boolean(chosen.benar);
       onRecordAnswer?.(item.soal.k, isCorrect);
+
+      if (!isCorrect && typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate(40);
+      }
 
       if (profile.sfxEnabled) {
         audioManager.playAyahAudio(item.jawaban.s, item.jawaban.a, {
@@ -188,6 +197,7 @@ export default function SambungAyatGame({
       const earnedCoins = session.benar * 5 + (session.benar === session.questions.length ? 15 : 0);
       if (session.benar > 0) audioManager.playWin();
       onCompleteSession?.({ earnedCoins });
+      onRecordMurajaahAyahs?.(session.questions.length);
       setResult({
         skor: session.skor,
         benar: session.benar,
@@ -199,7 +209,7 @@ export default function SambungAyatGame({
       });
       setSession(null);
     }
-  }, [session, onCompleteSession]);
+  }, [session, onCompleteSession, onRecordMurajaahAyahs]);
 
   const sessionRef = useRef({ session, selectOption, nextQuestion });
   sessionRef.current = { session, selectOption, nextQuestion };
@@ -227,39 +237,44 @@ export default function SambungAyatGame({
 
   if (result) {
     return (
-      <SkyBackground showHills>
+      <AppShell>
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white/95 rounded-3xl border-2 border-emerald-300 border-b-[8px] shadow-xl p-6 text-center animate-pop-in">
-            <div className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-800 text-xs font-black px-3 py-1 rounded-full border border-amber-300 mb-3">
-              <Trophy className="w-4 h-4 text-amber-500" />
-              <span>SAMBUNG AYAT SELESAI!</span>
+          <div className="w-full max-w-md bg-white rounded-page border-2 border-sampul p-6 text-center space-y-4">
+            <div className="inline-flex items-center gap-2 bg-daun text-sampul-gelap text-sm font-semibold px-3.5 py-1.5 rounded-chip">
+              <Trophy className="w-4 h-4 text-emas" />
+              <span>Sambung ayat selesai</span>
             </div>
 
-            <h2 className="text-2xl font-black text-slate-800">
-              {result.benar}/{result.total} Benar
-            </h2>
-            <p className="text-xs font-bold text-slate-500 mt-1">
-              Durasi {formatDuration(result.durationMs)} • Beruntun maks {result.maxStreak}x
-            </p>
-
-            <div className="grid grid-cols-2 gap-3 my-5">
-              <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3">
-                <span className="block text-[11px] font-extrabold text-sky-700 uppercase">
-                  Total Skor
-                </span>
-                <span className="text-2xl font-black text-slate-800">{result.skor}</span>
-              </div>
-              <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3">
-                <span className="block text-[11px] font-extrabold text-amber-700 uppercase">
-                  Bonus Koin
-                </span>
-                <span className="inline-flex items-center justify-center gap-1 text-2xl font-black text-amber-700">
-                  <Coins className="w-5 h-5 text-amber-500" />+{result.earnedCoins}
-                </span>
-              </div>
+            <div>
+              <h2 className="text-2xl font-bold text-tinta">
+                {result.benar} dari {result.total} benar
+              </h2>
+              <p className="text-sm text-tinta/75 mt-1">
+                Durasi {formatDuration(result.durationMs)}, beruntun maksimal {result.maxStreak} kali
+              </p>
             </div>
 
-            <div className="space-y-2.5">
+            <div className={audienceMode === 'anak' ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1'}>
+              <div className="bg-halaman border border-daun rounded-card p-3.5">
+                <span className="block text-sm font-semibold text-tinta/75">
+                  Skor akhir
+                </span>
+                <span className="text-2xl font-bold text-tinta">{result.skor}</span>
+              </div>
+              {audienceMode === 'anak' && (
+                <div className="bg-halaman border border-emas rounded-card p-3.5">
+                  <span className="block text-sm font-semibold text-tinta/75">
+                    Tambahan koin
+                  </span>
+                  <span className="inline-flex items-center justify-center gap-1.5 text-2xl font-bold text-tinta">
+                    <Coins className="w-5 h-5 text-emas" />
+                    <span>+{result.earnedCoins}</span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -267,10 +282,10 @@ export default function SambungAyatGame({
                   setResult(null);
                   startSession();
                 }}
-                className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-2"
+                className="w-full min-h-[48px] py-3 px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base flex items-center justify-center gap-2 transition"
               >
                 <RotateCcw className="w-5 h-5" />
-                <span>Main Lagi</span>
+                <span>Main lagi</span>
               </button>
               <button
                 type="button"
@@ -278,9 +293,9 @@ export default function SambungAyatGame({
                   audioManager.playClick();
                   setResult(null);
                 }}
-                className="btn-3d w-full py-2.5 px-4 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-extrabold text-sm border-2 border-sky-300 border-b-4"
+                className="w-full min-h-[48px] py-2.5 px-4 rounded-card bg-halaman hover:bg-daun/50 text-tinta font-semibold text-sm border border-daun transition"
               >
-                Ubah Pengaturan Soal
+                Ubah pengaturan soal
               </button>
               <button
                 type="button"
@@ -288,14 +303,14 @@ export default function SambungAyatGame({
                   audioManager.playClick();
                   onBack();
                 }}
-                className="btn-3d w-full py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-2 border-slate-300 border-b-4"
+                className="w-full min-h-[48px] py-2.5 px-4 rounded-card bg-white hover:bg-halaman text-tinta font-semibold text-sm border border-daun transition"
               >
-                Kembali ke Beranda
+                Kembali ke beranda
               </button>
             </div>
           </div>
         </div>
-      </SkyBackground>
+      </AppShell>
     );
   }
 
@@ -307,10 +322,9 @@ export default function SambungAyatGame({
     const isCorrectChosen = answered && currentItem.pilihan[session.chosenIdx]?.benar;
 
     return (
-      <div className="min-h-[100dvh] w-full bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 flex justify-center md:py-3 md:px-4">
-        <div className="w-full max-w-3xl min-h-[100dvh] md:min-h-0 flex flex-col bg-white/90 md:rounded-3xl md:border-2 md:border-sky-200 shadow-xl overflow-hidden">
-          {/* Header */}
-          <header className="px-4 pt-3 pb-2.5 bg-white border-b-2 border-sky-200 space-y-2">
+      <AppShell wide>
+        <div className="flex-1 flex flex-col max-w-3xl w-full mx-auto bg-white md:my-3 md:rounded-page md:border md:border-daun overflow-hidden">
+          <header className="px-4 pt-3 pb-3 bg-white border-b border-daun space-y-2.5 shrink-0">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -319,46 +333,52 @@ export default function SambungAyatGame({
                   audioManager.playClick();
                   setSession(null);
                 }}
-                className="btn-3d inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 border-2 border-slate-300 border-b-4 text-xs font-extrabold text-slate-700"
+                className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/40 border border-daun text-sm font-semibold text-tinta transition"
               >
                 <X className="w-4 h-4" />
                 <span>Akhiri</span>
               </button>
 
-              <span className="text-xs font-black text-sky-800 bg-sky-100 px-3 py-1 rounded-full">
-                Soal {session.idx + 1} / {session.questions.length}
+              <span className="text-sm font-semibold text-sampul-gelap bg-daun px-3.5 py-1.5 rounded-chip">
+                Soal {session.idx + 1} dari {session.questions.length}
               </span>
 
-              <div className="flex items-center gap-1.5">
-                {session.streak >= 2 && (
-                  <span className="inline-flex items-center gap-1 text-xs font-black text-white bg-orange-500 px-2 py-0.5 rounded-full">
-                    <Flame className="w-3 h-3" />
-                    {session.streak}x
-                  </span>
+              <div className="flex items-center gap-2">
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioManager.playClick();
+                      onOpenSettings();
+                    }}
+                    aria-label="Pengaturan"
+                    className="w-12 h-12 rounded-card bg-halaman hover:bg-daun/40 border border-daun flex items-center justify-center text-tinta transition"
+                  >
+                    <Settings className="w-5 h-5" />
+                  </button>
                 )}
-                <span className="text-xs font-black text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full">
-                  Skor {session.skor}
-                </span>
               </div>
             </div>
 
-            <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div className="w-full h-2.5 bg-halaman rounded-chip overflow-hidden border border-daun/70">
               <div
-                className="h-full bg-emerald-500 transition-all duration-300"
+                className="h-full bg-sampul transition-all duration-300"
                 style={{ width: `${pct}%` }}
               />
             </div>
           </header>
 
-          {/* Body */}
-          <main className="flex-1 overflow-y-auto p-4 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-slate-600">
-                {promptSurah} : Ayat {currentItem.soal.a} •{' '}
-                <strong className="text-emerald-700">
-                  {currentItem.arah === 'sebelum' ? 'Pilih ayat SEBELUMNYA' : 'Pilih ayat SESUDAHNYA'}
-                </strong>
-              </span>
+          <main className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-semibold text-tinta bg-daun/60 px-3 py-1 rounded-chip">
+                  {promptSurah}, Ayat {currentItem.soal.a}
+                </span>
+                <span className="text-sm font-semibold text-sampul-gelap">
+                  {currentItem.arah === 'sebelum' ? 'Pilih ayat sebelumnya' : 'Pilih ayat sesudahnya'}
+                </span>
+              </div>
+
               <button
                 type="button"
                 onClick={() =>
@@ -366,19 +386,22 @@ export default function SambungAyatGame({
                     globalAyahId: currentItem.soal.g,
                   })
                 }
-                className="btn-3d inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-extrabold border-2 border-sky-300 border-b-4 shrink-0"
+                className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/50 text-tinta text-sm font-semibold border border-daun shrink-0 transition"
               >
-                <Volume2 className="w-3.5 h-3.5" />
-                <span>Putar</span>
+                <Volume2 className="w-4 h-4 text-sampul" />
+                <span>Dengarkan soal</span>
               </button>
             </div>
 
             <div
               dir="rtl"
               lang="ar"
-              className="bg-amber-50/60 border-2 border-amber-200 rounded-3xl p-5 text-center shadow-inner"
+              className="mushaf-paper border-2 border-emas rounded-card p-5 text-center"
             >
-              <p className="font-arabic text-2xl sm:text-3xl leading-[2.1] text-slate-900">
+              <p
+                style={{ fontSize: `${arabicSize}px` }}
+                className="font-quran leading-[2.2] text-tinta"
+              >
                 {currentItem.soal.t}
               </p>
             </div>
@@ -386,14 +409,15 @@ export default function SambungAyatGame({
             <div className="space-y-2.5">
               {currentItem.pilihan.map((op, i) => {
                 const isThisChosen = session.chosenIdx === i;
-                let style = 'bg-white border-sky-200 hover:border-sky-400 text-slate-800';
+                const isWrongOption = answered && isThisChosen && !op.benar;
+                let style = 'bg-white border-daun hover:bg-halaman text-tinta';
                 if (answered) {
                   if (op.benar) {
-                    style = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                    style = 'bg-daun/60 border-sampul text-sampul-gelap';
                   } else if (isThisChosen) {
-                    style = 'bg-rose-50 border-rose-500 text-rose-900';
+                    style = 'bg-koreksi/10 border-koreksi text-koreksi animate-shake';
                   } else {
-                    style = 'bg-slate-50 border-slate-200 text-slate-400 opacity-75';
+                    style = 'bg-halaman border-daun text-tinta/45';
                   }
                 }
                 return (
@@ -402,15 +426,19 @@ export default function SambungAyatGame({
                     type="button"
                     disabled={answered}
                     onClick={() => selectOption(i)}
-                    className={`btn-3d w-full rounded-2xl border-2 border-b-4 p-3.5 flex items-center justify-between gap-3 text-right transition ${style}`}
+                    className={`w-full min-h-[60px] rounded-card border-2 p-3.5 flex items-center justify-between gap-3 text-right transition ${style}`}
                   >
-                    <span className="w-7 h-7 rounded-xl bg-sky-100 text-sky-800 font-black text-xs flex items-center justify-center shrink-0">
-                      {i + 1}
+                    <span className="w-8 h-8 rounded-card bg-daun text-sampul-gelap font-bold text-sm flex items-center justify-center shrink-0">
+                      {isWrongOption ? (
+                        <X className="w-5 h-5 text-koreksi" strokeWidth={2.5} aria-hidden="true" />
+                      ) : (
+                        i + 1
+                      )}
                     </span>
                     <span
                       dir="rtl"
                       lang="ar"
-                      className="font-arabic text-xl sm:text-2xl leading-[1.9] flex-1"
+                      className="font-quran text-[24px] leading-[1.95] flex-1"
                     >
                       {op.t}
                     </span>
@@ -421,18 +449,22 @@ export default function SambungAyatGame({
 
             {answered && (
               <div
-                className={`rounded-2xl border-2 p-3.5 flex items-center justify-between gap-3 flex-wrap animate-pop-in ${
+                className={`rounded-card border-2 p-4 flex items-center justify-between gap-3 flex-wrap animate-pop-in ${
                   isCorrectChosen
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                    : 'bg-rose-50 border-rose-300 text-rose-900'
+                    ? 'bg-daun/50 border-sampul text-sampul-gelap'
+                    : 'bg-koreksi/10 border-koreksi text-tinta'
                 }`}
               >
-                <div>
-                  <strong className="text-sm font-black">
-                    {isCorrectChosen ? 'Benar!' : 'Kurang tepat.'}
-                  </strong>{' '}
-                  <span className="text-xs font-bold">
-                    {ansSurah} ayat {currentItem.jawaban.a}
+                <div className="space-y-0.5">
+                  <strong className="block text-base font-bold">
+                    {isCorrectChosen
+                      ? audienceMode === 'anak'
+                        ? 'Bagus! Jawaban tepat!'
+                        : 'Jawaban tepat.'
+                      : 'Kurang tepat.'}
+                  </strong>
+                  <span className="block text-sm text-tinta/80">
+                    {ansSurah}, Ayat {currentItem.jawaban.a}
                   </span>
                 </div>
 
@@ -444,17 +476,17 @@ export default function SambungAyatGame({
                         globalAyahId: currentItem.jawaban.g,
                       })
                     }
-                    className="btn-3d inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white border border-slate-300 border-b-2 text-xs font-extrabold text-slate-700"
+                    className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-white border border-daun text-sm font-semibold text-tinta"
                   >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Dengar</span>
+                    <Volume2 className="w-4 h-4 text-sampul" />
+                    <span>Dengarkan</span>
                   </button>
                   <button
                     type="button"
                     onClick={nextQuestion}
-                    className="btn-3d inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white border border-emerald-600 border-b-2 text-xs font-black"
+                    className="inline-flex items-center gap-1.5 min-h-[48px] px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white text-sm font-semibold transition"
                   >
-                    <span>{isLast ? 'Lihat Hasil' : 'Lanjut'}</span>
+                    <span>{isLast ? 'Lihat hasil' : 'Lanjut'}</span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -462,21 +494,22 @@ export default function SambungAyatGame({
             )}
           </main>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   return (
-    <SkyBackground showHills>
-      <div className="flex-1 flex flex-col pb-8">
+    <AppShell>
+      <div className="flex-1 flex flex-col pb-10">
         <PlayerHeader
           profile={profile}
           subtitle="Mode Sambung Ayat"
           onEditProfile={onEditProfile}
           onToggleSfx={onToggleSfx}
+          onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-3 flex-1 flex flex-col max-w-xl w-full mx-auto space-y-3">
+        <main className="px-4 pt-4 flex-1 flex flex-col max-w-xl w-full mx-auto space-y-4">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -484,62 +517,62 @@ export default function SambungAyatGame({
                 audioManager.playClick();
                 onBack();
               }}
-              className="btn-3d inline-flex items-center gap-1 bg-white hover:bg-sky-50 px-3 py-1.5 rounded-xl border-2 border-sky-300 border-b-4 text-xs font-extrabold text-sky-800 shadow-sm"
+              className="inline-flex items-center gap-1.5 min-h-[48px] bg-white hover:bg-daun/40 px-3.5 rounded-card border border-daun text-sm font-semibold text-tinta transition"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-4 h-4" />
               <span>Beranda</span>
             </button>
-            <h1 className="text-base font-black text-slate-800">Latihan Sambung Ayat</h1>
+            <h1 className="text-lg font-bold text-tinta">Latihan Sambung Ayat</h1>
           </div>
 
-          <div className="bg-white/95 rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-lg p-4 space-y-3.5">
+          <div className="bg-white rounded-page border border-daun p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block">
-                <span className="block text-xs font-extrabold text-slate-600 mb-1">
+              <label className="block space-y-1">
+                <span className="block text-sm font-semibold text-tinta">
                   Pilih Juz
                 </span>
                 <select
                   value={juz}
                   onChange={(e) => setJuz(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm text-slate-800"
+                  className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                 >
                   {Array.from({ length: 30 }, (_, idx) => 30 - idx).map((n) => (
                     <option key={n} value={n}>
-                      Juz {n} {n === 30 ? '(Offline Instan)' : ''}
+                      Juz {n} {n === 30 ? '(Offline instan)' : ''}
                     </option>
                   ))}
                 </select>
               </label>
 
-              <label className="block">
-                <span className="block text-xs font-extrabold text-slate-600 mb-1">
+              <label className="block space-y-1">
+                <span className="block text-sm font-semibold text-tinta">
                   Cakupan
                 </span>
                 <select
                   value={cakupanTipe}
                   onChange={(e) => setCakupanTipe(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm text-slate-800"
+                  className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                 >
                   <option value="juz">Seluruh Juz {juz}</option>
-                  <option value="surah">Satu Surat Tertentu</option>
-                  <option value="rentang">Rentang Ayat Tertentu</option>
+                  <option value="surah">Satu surat tertentu</option>
+                  <option value="rentang">Rentang ayat tertentu</option>
                   {wrongAyahsCount > 0 && (
                     <option value="salah">
-                      Ulang Ayat yang Salah ({wrongAyahsCount} ayat)
+                      Ulang ayat yang salah ({wrongAyahsCount} ayat)
                     </option>
                   )}
                 </select>
               </label>
 
               {(cakupanTipe === 'surah' || cakupanTipe === 'rentang') && (
-                <label className="block sm:col-span-2">
-                  <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                    Pilih Surat
+                <label className="block sm:col-span-2 space-y-1">
+                  <span className="block text-sm font-semibold text-tinta">
+                    Pilih surat
                   </span>
                   <select
                     value={surahId}
                     onChange={(e) => setSurahId(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm text-slate-800"
+                    className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                   >
                     {segmentsInJuz.map((seg) => (
                       <option key={seg.surah.id} value={seg.surah.id}>
@@ -556,71 +589,71 @@ export default function SambungAyatGame({
 
               {cakupanTipe === 'rentang' && (
                 <>
-                  <label className="block">
-                    <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                      Dari Ayat
+                  <label className="block space-y-1">
+                    <span className="block text-sm font-semibold text-tinta">
+                      Dari ayat
                     </span>
                     <input
                       type="number"
                       min={1}
                       value={dariAyat}
                       onChange={(e) => setDariAyat(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm text-slate-800"
+                      className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                     />
                   </label>
-                  <label className="block">
-                    <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                      Sampai Ayat
+                  <label className="block space-y-1">
+                    <span className="block text-sm font-semibold text-tinta">
+                      Sampai ayat
                     </span>
                     <input
                       type="number"
                       min={1}
                       value={sampaiAyat}
                       onChange={(e) => setSampaiAyat(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm text-slate-800"
+                      className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                     />
                   </label>
                 </>
               )}
 
-              <label className="block">
-                <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                  Arah Soal
+              <label className="block space-y-1">
+                <span className="block text-sm font-semibold text-tinta">
+                  Arah soal
                 </span>
                 <select
                   value={arah}
                   onChange={(e) => setArah(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm text-slate-800"
+                  className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                 >
-                  <option value="sesudah">Ayat Sesudahnya</option>
-                  <option value="sebelum">Ayat Sebelumnya</option>
+                  <option value="sesudah">Ayat sesudahnya</option>
+                  <option value="sebelum">Ayat sebelumnya</option>
                 </select>
               </label>
 
-              <label className="block">
-                <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                  Tingkat Kesulitan
+              <label className="block space-y-1">
+                <span className="block text-sm font-semibold text-tinta">
+                  Tingkat kesulitan
                 </span>
                 <select
                   value={tingkat}
                   onChange={(e) => setTingkat(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm text-slate-800"
+                  className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                 >
                   <option value="mudah">Mudah (acak)</option>
                   <option value="sedang">Sedang (campuran)</option>
-                  <option value="sulit">Sulit (1 surat &amp; panjang mirip)</option>
+                  <option value="sulit">Sulit (satu surat, panjang mirip)</option>
                   {juz === 30 && <option value="mirip">Mirip (lafal serupa)</option>}
                 </select>
               </label>
 
-              <label className="block sm:col-span-2">
-                <span className="block text-xs font-extrabold text-slate-600 mb-1">
-                  Jumlah Soal
+              <label className="block sm:col-span-2 space-y-1">
+                <span className="block text-sm font-semibold text-tinta">
+                  Jumlah soal
                 </span>
                 <select
                   value={panjang}
                   onChange={(e) => setPanjang(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-sky-50 border-2 border-sky-200 font-bold text-sm text-slate-800"
+                  className="w-full min-h-[48px] px-3 rounded-card bg-halaman border border-daun font-semibold text-sm text-tinta"
                 >
                   <option value={5}>5 soal</option>
                   <option value={10}>10 soal</option>
@@ -631,7 +664,7 @@ export default function SambungAyatGame({
             </div>
 
             {errorMsg && (
-              <p className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              <p className="text-sm font-semibold text-koreksi bg-koreksi/10 border border-koreksi rounded-card px-3.5 py-2.5">
                 {errorMsg}
               </p>
             )}
@@ -640,7 +673,7 @@ export default function SambungAyatGame({
               type="button"
               disabled={loading}
               onClick={startSession}
-              className="btn-3d w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-75 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] shadow-md flex items-center justify-center gap-2"
+              className="w-full min-h-[52px] py-3 px-5 rounded-card bg-sampul hover:bg-sampul-gelap disabled:opacity-75 text-white font-semibold text-base flex items-center justify-center gap-2 transition"
             >
               {loading ? (
                 <>
@@ -650,13 +683,13 @@ export default function SambungAyatGame({
               ) : (
                 <>
                   <Play className="w-5 h-5 fill-current" />
-                  <span>Mulai Latihan</span>
+                  <span>Mulai latihan</span>
                 </>
               )}
             </button>
           </div>
         </main>
       </div>
-    </SkyBackground>
+    </AppShell>
   );
 }

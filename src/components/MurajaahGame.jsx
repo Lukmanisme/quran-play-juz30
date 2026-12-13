@@ -1,17 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   ChevronRight,
   Coins,
+  Languages,
+  Link2,
   Loader2,
+  Settings,
   Star,
   Trophy,
   Volume2,
   X,
 } from 'lucide-react';
-import SkyBackground from './SkyBackground.jsx';
+import AppShell from './AppShell.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
-import { getSurah } from '../data/quranIndex.js';
 import QuizDataService from '../services/QuizDataService.js';
 import { generateMurajaahQuestions } from '../services/QuizEngine.js';
 import audioManager from '../services/AudioManager.js';
@@ -20,19 +23,19 @@ const CATEGORIES = [
   {
     id: 'tebak_surat',
     title: 'Tebak Surat & Lengkapi Ayat',
-    icon: '🕌',
+    Icon: BookOpen,
     desc: 'Tebak nama surat dari potongan ayat atau lengkapi kata yang hilang.',
   },
   {
     id: 'sambung',
     title: 'Sambung Ayat Cepat',
-    icon: '📖',
+    Icon: Link2,
     desc: 'Pilih ayat lanjutan yang tepat secara cepat.',
   },
   {
     id: 'terjemah',
     title: 'Tebak Terjemah Ayat',
-    icon: '✨',
+    Icon: Languages,
     desc: 'Cocokkan ayat dengan terjemahan Kemenag RI.',
   },
 ];
@@ -46,8 +49,13 @@ export default function MurajaahGame({
   onBack,
   onEditProfile,
   onToggleSfx,
+  onOpenSettings,
   onCompleteMurajaah,
+  onRecordMurajaahAyahs,
 }) {
+  const audienceMode = profile?.audienceMode === 'dewasa' ? 'dewasa' : 'anak';
+  const arabicSize = profile?.arabicSize || (audienceMode === 'anak' ? 32 : 28);
+
   const [juz, setJuz] = useState(30);
   const [activeCat, setActiveCat] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -60,15 +68,15 @@ export default function MurajaahGame({
   const levels = useMemo(() => {
     if (juz === 30) {
       return [
-        { lv: 1, name: 'Level 1 · Mudah', desc: 'Surat pendek populer (Ad-Duha s.d. An-Nas)' },
-        { lv: 2, name: 'Level 2 · Sedang', desc: "Surat menengah (Al-A'la s.d. Al-Lail)" },
-        { lv: 3, name: 'Level 3 · Sukar', desc: "Seluruh Juz 30 termasuk An-Naba' s.d. At-Tariq" },
+        { lv: 1, name: 'Level 1: Mudah', desc: 'Surat pendek populer (Ad-Duha hingga An-Nas)' },
+        { lv: 2, name: 'Level 2: Sedang', desc: "Surat menengah (Al-A'la hingga Al-Lail)" },
+        { lv: 3, name: 'Level 3: Sukar', desc: "Seluruh Juz 30 termasuk An-Naba' hingga At-Tariq" },
       ];
     }
     return [
-      { lv: 1, name: 'Level 1 · Mudah', desc: `Bagian akhir Juz ${juz}` },
-      { lv: 2, name: 'Level 2 · Sedang', desc: `Bagian tengah Juz ${juz}` },
-      { lv: 3, name: 'Level 3 · Sukar', desc: `Seluruh ayat di Juz ${juz}` },
+      { lv: 1, name: 'Level 1: Mudah', desc: `Bagian akhir Juz ${juz}` },
+      { lv: 2, name: 'Level 2: Sedang', desc: `Bagian tengah Juz ${juz}` },
+      { lv: 3, name: 'Level 3: Sukar', desc: `Seluruh ayat di Juz ${juz}` },
     ];
   }, [juz]);
 
@@ -127,9 +135,10 @@ export default function MurajaahGame({
       if (!chosen) return;
 
       const ok = Boolean(chosen.benar);
-      if (profile.sfxEnabled) {
-        if (ok) audioManager.playCorrect();
-        else audioManager.playWrong();
+      if (ok && profile.sfxEnabled) {
+        audioManager.playCorrect();
+      } else if (!ok && typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate(40);
       }
       setSession((prev) => ({
         ...prev,
@@ -156,6 +165,7 @@ export default function MurajaahGame({
         stars,
         earnedCoins,
       });
+      onRecordMurajaahAyahs?.(session.questions.length);
       setResult({
         level: session.level,
         stars,
@@ -166,7 +176,7 @@ export default function MurajaahGame({
       });
       setSession(null);
     }
-  }, [session, juz, activeCat, onCompleteMurajaah]);
+  }, [session, juz, activeCat, onCompleteMurajaah, onRecordMurajaahAyahs]);
 
   const sessionRef = useRef({ session, selectOption, nextQuestion });
   sessionRef.current = { session, selectOption, nextQuestion };
@@ -188,61 +198,66 @@ export default function MurajaahGame({
 
   if (result && activeCat) {
     return (
-      <SkyBackground showHills>
+      <AppShell>
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white/95 rounded-3xl border-2 border-amber-300 border-b-[8px] shadow-xl p-6 text-center animate-pop-in">
-            <div className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-800 text-xs font-black px-3 py-1 rounded-full border border-amber-300 mb-2">
-              <Trophy className="w-4 h-4 text-amber-500" />
-              <span>MURAJAAH SELESAI!</span>
+          <div className="w-full max-w-md bg-white rounded-page border-2 border-sampul p-6 text-center space-y-4">
+            <div className="inline-flex items-center gap-2 bg-daun text-sampul-gelap text-sm font-semibold px-3.5 py-1.5 rounded-chip">
+              <Trophy className="w-4 h-4 text-emas" />
+              <span>Murajaah selesai</span>
             </div>
 
-            <div className="flex items-center justify-center gap-2 my-3">
+            <div className="flex items-center justify-center gap-2 py-1">
               {[1, 2, 3].map((idx) => (
                 <Star
                   key={idx}
                   className={`w-10 h-10 ${
                     idx <= result.stars
-                      ? 'text-amber-400 fill-amber-400 drop-shadow scale-110'
-                      : 'text-slate-200 fill-slate-200'
+                      ? 'text-emas fill-emas'
+                      : 'text-daun fill-daun/35'
                   }`}
                 />
               ))}
             </div>
 
-            <h2 className="text-xl font-black text-slate-800">
-              {activeCat.title} • Level {result.level}
-            </h2>
-            <p className="text-xs font-bold text-slate-500 mt-1">
-              Juz {juz} • {result.benar}/{result.total} Benar
-            </p>
-
-            <div className="grid grid-cols-2 gap-3 my-5">
-              <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3">
-                <span className="block text-[11px] font-extrabold text-sky-700 uppercase">
-                  Skor
-                </span>
-                <span className="text-2xl font-black text-slate-800">{result.skor}</span>
-              </div>
-              <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3">
-                <span className="block text-[11px] font-extrabold text-amber-700 uppercase">
-                  Bonus Koin
-                </span>
-                <span className="inline-flex items-center justify-center gap-1 text-2xl font-black text-amber-700">
-                  <Coins className="w-5 h-5 text-amber-500" />+{result.earnedCoins}
-                </span>
-              </div>
+            <div>
+              <h2 className="text-xl font-bold text-tinta">
+                {activeCat.title}, Level {result.level}
+              </h2>
+              <p className="text-sm text-tinta/75 mt-1">
+                Juz {juz}, {result.benar} dari {result.total} benar
+              </p>
             </div>
 
-            <div className="space-y-2.5">
+            <div className={audienceMode === 'anak' ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1'}>
+              <div className="bg-halaman border border-daun rounded-card p-3.5">
+                <span className="block text-sm font-semibold text-tinta/75">
+                  Skor
+                </span>
+                <span className="text-2xl font-bold text-tinta">{result.skor}</span>
+              </div>
+              {audienceMode === 'anak' && (
+                <div className="bg-halaman border border-emas rounded-card p-3.5">
+                  <span className="block text-sm font-semibold text-tinta/75">
+                    Tambahan koin
+                  </span>
+                  <span className="inline-flex items-center justify-center gap-1.5 text-2xl font-bold text-tinta">
+                    <Coins className="w-5 h-5 text-emas" />
+                    <span>+{result.earnedCoins}</span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => {
                   audioManager.playClick();
                   setResult(null);
                 }}
-                className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px]"
+                className="w-full min-h-[48px] py-3 px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base transition"
               >
-                Pilih Level Lain
+                Pilih level lain
               </button>
               <button
                 type="button"
@@ -252,14 +267,14 @@ export default function MurajaahGame({
                   setActiveCat(null);
                   onBack();
                 }}
-                className="btn-3d w-full py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-2 border-slate-300 border-b-4"
+                className="w-full min-h-[48px] py-2.5 px-4 rounded-card bg-halaman hover:bg-daun/50 text-tinta font-semibold text-sm border border-daun transition"
               >
-                Kembali ke Beranda
+                Kembali ke beranda
               </button>
             </div>
           </div>
         </div>
-      </SkyBackground>
+      </AppShell>
     );
   }
 
@@ -270,9 +285,9 @@ export default function MurajaahGame({
     const isCorrectChosen = answered && currentQ.opsi[session.chosenIdx]?.benar;
 
     return (
-      <div className="min-h-[100dvh] w-full bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 flex justify-center md:py-3 md:px-4">
-        <div className="w-full max-w-3xl min-h-[100dvh] md:min-h-0 flex flex-col bg-white/90 md:rounded-3xl md:border-2 md:border-sky-200 shadow-xl overflow-hidden">
-          <header className="px-4 pt-3 pb-2.5 bg-white border-b-2 border-sky-200 space-y-2">
+      <AppShell wide>
+        <div className="flex-1 flex flex-col max-w-3xl w-full mx-auto bg-white md:my-3 md:rounded-page md:border md:border-daun overflow-hidden">
+          <header className="px-4 pt-3 pb-3 bg-white border-b border-daun space-y-2.5 shrink-0">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -281,32 +296,44 @@ export default function MurajaahGame({
                   audioManager.playClick();
                   setSession(null);
                 }}
-                className="btn-3d inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 border-2 border-slate-300 border-b-4 text-xs font-extrabold text-slate-700"
+                className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/40 border border-daun text-sm font-semibold text-tinta transition"
               >
                 <X className="w-4 h-4" />
                 <span>Keluar</span>
               </button>
 
-              <span className="text-xs font-black text-amber-800 bg-amber-100 px-3 py-1 rounded-full truncate">
-                {activeCat.title} • Lv {session.level} ({session.idx + 1}/{session.questions.length})
+              <span className="text-sm font-semibold text-sampul-gelap bg-daun px-3.5 py-1.5 rounded-chip truncate">
+                {activeCat.title}, Level {session.level} ({session.idx + 1}/{session.questions.length})
               </span>
 
-              <span className="text-xs font-black text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full shrink-0">
-                Skor {session.skor}
-              </span>
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.playClick();
+                    onOpenSettings();
+                  }}
+                  aria-label="Pengaturan"
+                  className="w-12 h-12 rounded-card bg-halaman hover:bg-daun/40 border border-daun flex items-center justify-center text-tinta shrink-0 transition"
+                >
+                  <Settings className="w-5 h-5" />
+                </button>
+              )}
             </div>
 
-            <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div className="w-full h-2.5 bg-halaman rounded-chip overflow-hidden border border-daun/70">
               <div
-                className="h-full bg-amber-500 transition-all duration-300"
+                className="h-full bg-sampul transition-all duration-300"
                 style={{ width: `${pct}%` }}
               />
             </div>
           </header>
 
-          <main className="flex-1 overflow-y-auto p-4 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-slate-600">{currentQ.sub}</span>
+          <main className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-sm font-semibold text-tinta bg-daun/55 px-3 py-1 rounded-chip">
+                {currentQ.sub}
+              </span>
               <button
                 type="button"
                 onClick={() =>
@@ -314,19 +341,22 @@ export default function MurajaahGame({
                     globalAyahId: currentQ.g,
                   })
                 }
-                className="btn-3d inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-extrabold border-2 border-sky-300 border-b-4 shrink-0"
+                className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/50 text-tinta text-sm font-semibold border border-daun shrink-0 transition"
               >
-                <Volume2 className="w-3.5 h-3.5" />
-                <span>Putar</span>
+                <Volume2 className="w-4 h-4 text-sampul" />
+                <span>Dengarkan ayat</span>
               </button>
             </div>
 
             <div
               dir="rtl"
               lang="ar"
-              className="bg-amber-50/60 border-2 border-amber-200 rounded-3xl p-5 text-center shadow-inner"
+              className="mushaf-paper border-2 border-emas rounded-card p-5 text-center"
             >
-              <p className="font-arabic text-2xl sm:text-3xl leading-[2.1] text-slate-900">
+              <p
+                style={{ fontSize: `${arabicSize}px` }}
+                className="font-quran leading-[2.2] text-tinta"
+              >
                 {currentQ.prompt}
               </p>
             </div>
@@ -334,11 +364,12 @@ export default function MurajaahGame({
             <div className="space-y-2.5">
               {currentQ.opsi.map((op, i) => {
                 const isThisChosen = session.chosenIdx === i;
-                let style = 'bg-white border-sky-200 hover:border-sky-400 text-slate-800';
+                const isWrongOption = answered && isThisChosen && !op.benar;
+                let style = 'bg-white border-daun hover:bg-halaman text-tinta';
                 if (answered) {
-                  if (op.benar) style = 'bg-emerald-50 border-emerald-500 text-emerald-950';
-                  else if (isThisChosen) style = 'bg-rose-50 border-rose-500 text-rose-900';
-                  else style = 'bg-slate-50 border-slate-200 text-slate-400 opacity-75';
+                  if (op.benar) style = 'bg-daun/60 border-sampul text-sampul-gelap';
+                  else if (isThisChosen) style = 'bg-koreksi/10 border-koreksi text-koreksi animate-shake';
+                  else style = 'bg-halaman border-daun text-tinta/45';
                 }
                 return (
                   <button
@@ -346,18 +377,22 @@ export default function MurajaahGame({
                     type="button"
                     disabled={answered}
                     onClick={() => selectOption(i)}
-                    className={`btn-3d w-full rounded-2xl border-2 border-b-4 p-3.5 flex items-center justify-between gap-3 transition ${style}`}
+                    className={`w-full min-h-[60px] rounded-card border-2 p-3.5 flex items-center justify-between gap-3 transition ${style}`}
                   >
-                    <span className="w-7 h-7 rounded-xl bg-sky-100 text-sky-800 font-black text-xs flex items-center justify-center shrink-0">
-                      {i + 1}
+                    <span className="w-8 h-8 rounded-card bg-daun text-sampul-gelap font-bold text-sm flex items-center justify-center shrink-0">
+                      {isWrongOption ? (
+                        <X className="w-5 h-5 text-koreksi" strokeWidth={2.5} aria-hidden="true" />
+                      ) : (
+                        i + 1
+                      )}
                     </span>
                     <span
                       dir={isArabOpt ? 'rtl' : 'ltr'}
                       lang={isArabOpt ? 'ar' : 'id'}
                       className={
                         isArabOpt
-                          ? 'font-arabic text-xl sm:text-2xl leading-[1.9] flex-1 text-right'
-                          : 'font-bold text-sm sm:text-base flex-1 text-left'
+                          ? 'font-quran text-[24px] leading-[1.95] flex-1 text-right'
+                          : 'font-semibold text-base flex-1 text-left'
                       }
                     >
                       {op.teks}
@@ -369,42 +404,47 @@ export default function MurajaahGame({
 
             {answered && (
               <div
-                className={`rounded-2xl border-2 p-3.5 flex items-center justify-between gap-3 animate-pop-in ${
+                className={`rounded-card border-2 p-4 flex items-center justify-between gap-3 animate-pop-in ${
                   isCorrectChosen
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                    : 'bg-rose-50 border-rose-300 text-rose-900'
+                    ? 'bg-daun/50 border-sampul text-sampul-gelap'
+                    : 'bg-koreksi/10 border-koreksi text-tinta'
                 }`}
               >
-                <strong className="text-sm font-black">
-                  {isCorrectChosen ? 'Mumtaz! Benar!' : 'Kurang tepat.'}
+                <strong className="text-base font-bold">
+                  {isCorrectChosen
+                    ? audienceMode === 'anak'
+                      ? 'Bagus! Jawaban tepat!'
+                      : 'Jawaban tepat.'
+                    : 'Kurang tepat.'}
                 </strong>
                 <button
                   type="button"
                   onClick={nextQuestion}
-                  className="btn-3d inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white border border-emerald-600 border-b-2 text-xs font-black"
+                  className="inline-flex items-center gap-1.5 min-h-[48px] px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white text-sm font-semibold transition"
                 >
-                  <span>{isLast ? 'Lihat Hasil' : 'Lanjut'}</span>
+                  <span>{isLast ? 'Lihat hasil' : 'Lanjut'}</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             )}
           </main>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   return (
-    <SkyBackground showHills>
-      <div className="flex-1 flex flex-col pb-8">
+    <AppShell>
+      <div className="flex-1 flex flex-col pb-10">
         <PlayerHeader
           profile={profile}
           subtitle="Mode Murajaah"
           onEditProfile={onEditProfile}
           onToggleSfx={onToggleSfx}
+          onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-3 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-3">
+        <main className="px-4 pt-4 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <button
               type="button"
@@ -413,19 +453,19 @@ export default function MurajaahGame({
                 if (activeCat) setActiveCat(null);
                 else onBack();
               }}
-              className="btn-3d inline-flex items-center gap-1 bg-white hover:bg-sky-50 px-3 py-1.5 rounded-xl border-2 border-sky-300 border-b-4 text-xs font-extrabold text-sky-800 shadow-sm"
+              className="inline-flex items-center gap-1.5 min-h-[48px] bg-white hover:bg-daun/40 px-3.5 rounded-card border border-daun text-sm font-semibold text-tinta transition"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-4 h-4" />
               <span>{activeCat ? 'Kategori Murajaah' : 'Beranda'}</span>
             </button>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold text-slate-600">Juz:</span>
+            <label className="inline-flex items-center gap-2">
+              <span className="text-sm font-semibold text-tinta">Juz:</span>
               <select
                 value={juz}
                 onChange={(e) => setJuz(Number(e.target.value))}
                 disabled={loading}
-                className="px-3 py-1.5 rounded-xl bg-white border-2 border-sky-300 font-extrabold text-xs text-sky-900 shadow-sm"
+                className="min-h-[48px] px-3 rounded-card bg-white border border-daun font-semibold text-sm text-tinta"
               >
                 {Array.from({ length: 30 }, (_, idx) => 30 - idx).map((n) => (
                   <option key={n} value={n}>
@@ -433,22 +473,23 @@ export default function MurajaahGame({
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           </div>
 
           {!activeCat ? (
-            <div className="space-y-3">
-              <div className="bg-white/95 rounded-2xl border-2 border-sky-200 p-3.5 shadow-sm">
-                <h1 className="text-base font-black text-slate-800">
+            <div className="space-y-4">
+              <div className="bg-white rounded-page border border-daun p-4 space-y-1">
+                <h1 className="text-lg font-bold text-tinta">
                   Murajaah Al-Qur&apos;an (Juz {juz})
                 </h1>
-                <p className="text-xs font-bold text-slate-500 mt-0.5">
-                  Pilih salah satu dari 3 kategori latihan, lalu taklukkan 3 level kesulitan untuk mengumpulkan bintang.
+                <p className="text-sm text-tinta/75">
+                  Pilih salah satu dari tiga kategori latihan dan selesaikan tiga tingkat kesulitan.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-white rounded-page border border-daun divide-y divide-daun overflow-hidden">
                 {CATEGORIES.map((c) => {
+                  const Icon = c.Icon;
                   const tot = [1, 2, 3].reduce(
                     (sum, lv) => sum + (profile.murajaahStars?.[getStarKey(juz, c.id, lv)] || 0),
                     0
@@ -462,53 +503,55 @@ export default function MurajaahGame({
                         setErrorMsg('');
                         setActiveCat(c);
                       }}
-                      className="btn-3d text-left bg-white/95 hover:bg-white rounded-3xl p-4 border-2 border-amber-200 border-b-[5px] shadow-md flex flex-col justify-between gap-3"
+                      className="w-full min-h-[84px] text-left p-4 hover:bg-halaman flex items-center justify-between gap-3.5 transition"
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-2xl">{c.icon}</span>
-                          <span className="text-xs font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
-                            {tot}/9 ★
-                          </span>
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <div className="w-11 h-11 rounded-card bg-daun text-sampul-gelap flex items-center justify-center shrink-0">
+                          <Icon className="w-5 h-5" />
                         </div>
-                        <h2 className="font-black text-base text-slate-800 leading-snug">
-                          {c.title}
-                        </h2>
-                        <p className="text-xs font-bold text-slate-500 mt-1">{c.desc}</p>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="font-bold text-base text-tinta">
+                              {c.title}
+                            </h2>
+                            <span className="text-sm font-semibold bg-emas/15 text-tinta border border-emas px-2.5 py-0.5 rounded-chip">
+                              {tot}/9 bintang
+                            </span>
+                          </div>
+                          <p className="text-sm text-tinta/75">{c.desc}</p>
+                        </div>
                       </div>
-                      <span className="w-full py-2 rounded-xl bg-emerald-500 text-white text-center text-xs font-black">
-                        Pilih Kategori
-                      </span>
+                      <ChevronRight className="w-5 h-5 text-sampul shrink-0" />
                     </button>
                   );
                 })}
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="bg-white/95 rounded-2xl border-2 border-amber-200 p-3.5 shadow-sm">
-                <h2 className="text-base font-black text-slate-800">
-                  {activeCat.icon} {activeCat.title} • Juz {juz}
+            <div className="space-y-4">
+              <div className="bg-white rounded-page border border-daun p-4 space-y-1">
+                <h2 className="text-lg font-bold text-tinta">
+                  {activeCat.title}, Juz {juz}
                 </h2>
-                <p className="text-xs font-bold text-slate-500 mt-0.5">
-                  10 soal per level. Raih minimal 80% benar untuk mendapatkan 3 bintang!
+                <p className="text-sm text-tinta/75">
+                  Sepuluh soal per level. Raih minimal 80% benar untuk mendapatkan tiga bintang.
                 </p>
               </div>
 
               {errorMsg && (
-                <p className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                <p className="text-sm font-semibold text-koreksi bg-koreksi/10 border border-koreksi rounded-card px-4 py-3">
                   {errorMsg}
                 </p>
               )}
 
               {loading && (
-                <div className="bg-white/95 rounded-2xl border-2 border-sky-200 p-4 flex items-center justify-center gap-2 text-sm font-black text-sky-800">
-                  <Loader2 className="w-5 h-5 animate-spin text-emerald-500" />
+                <div className="bg-white rounded-card border border-daun p-4 flex items-center justify-center gap-2 text-base font-semibold text-tinta">
+                  <Loader2 className="w-5 h-5 animate-spin text-sampul" />
                   <span>Memuat Juz {juz}... {loadPct}%</span>
                 </div>
               )}
 
-              <div className="space-y-2.5">
+              <div className="bg-white rounded-page border border-daun divide-y divide-daun overflow-hidden">
                 {levels.map((l) => {
                   const st = profile.murajaahStars?.[getStarKey(juz, activeCat.id, l.lv)] || 0;
                   return (
@@ -517,29 +560,29 @@ export default function MurajaahGame({
                       type="button"
                       disabled={loading}
                       onClick={() => startLevel(l.lv)}
-                      className="btn-3d w-full text-left bg-white/95 hover:bg-white rounded-2xl p-3.5 border-2 border-sky-200 border-b-[5px] shadow-sm flex items-center justify-between gap-3"
+                      className="w-full min-h-[76px] text-left p-4 hover:bg-halaman flex items-center justify-between gap-3 transition"
                     >
-                      <div className="min-w-0">
-                        <strong className="block text-sm font-black text-slate-800">
+                      <div className="min-w-0 space-y-0.5">
+                        <strong className="block text-base font-bold text-tinta">
                           {l.name}
                         </strong>
-                        <span className="block text-xs font-bold text-slate-500">{l.desc}</span>
+                        <span className="block text-sm text-tinta/75">{l.desc}</span>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="flex items-center gap-0.5">
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center gap-1" aria-label={`${st} bintang`}>
                           {[1, 2, 3].map((idx) => (
                             <Star
                               key={idx}
                               className={`w-4 h-4 ${
                                 idx <= st
-                                  ? 'text-amber-400 fill-amber-400'
-                                  : 'text-slate-300 fill-slate-200'
+                                  ? 'text-emas fill-emas'
+                                  : 'text-daun fill-daun/35'
                               }`}
                             />
                           ))}
                         </div>
-                        <span className="px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-black">
-                          Main
+                        <span className="px-3.5 py-2 rounded-card bg-sampul text-white text-sm font-semibold">
+                          Mulai
                         </span>
                       </div>
                     </button>
@@ -550,6 +593,6 @@ export default function MurajaahGame({
           )}
         </main>
       </div>
-    </SkyBackground>
+    </AppShell>
   );
 }

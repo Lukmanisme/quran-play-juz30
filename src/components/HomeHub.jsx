@@ -1,27 +1,33 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   BookOpenCheck,
   ChevronRight,
   Link2,
   Presentation,
-  RotateCcw,
-  Sparkles,
+  RotateCw,
   Swords,
 } from 'lucide-react';
-import SkyBackground from './SkyBackground.jsx';
+import AppShell from './AppShell.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import AvatarBot from './AvatarBot.jsx';
-import { ConfirmResetModal } from './Modals.jsx';
 import audioManager from '../services/AudioManager.js';
+
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export default function HomeHub({
   profile,
   onSelectMode,
   onEditProfile,
   onToggleSfx,
-  onResetProgress,
+  onOpenSettings,
 }) {
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const audienceMode = profile?.audienceMode === 'dewasa' ? 'dewasa' : 'anak';
 
   const stats = useMemo(() => {
     const stageCount = Object.values(profile.stageProgress || {}).filter(
@@ -36,51 +42,71 @@ export default function HomeHub({
       0
     );
     const wrongCount = Object.keys(profile.wrongAyahs || {}).length;
+    const today = getTodayIsoDate();
+    const murajaahToday =
+      profile.murajaahToday?.date === today
+        ? Number(profile.murajaahToday?.count) || 0
+        : 0;
     return {
       stageCount,
       totalStars: stageStars + murajaahStars,
       murajaahStars,
       wrongCount,
+      murajaahToday,
     };
   }, [profile]);
 
   return (
-    <SkyBackground showHills>
-      <div className="flex-1 flex flex-col pb-8">
+    <AppShell>
+      <div className="flex-1 flex flex-col pb-10">
         <PlayerHeader
           profile={profile}
-          subtitle={`★ ${stats.totalStars} Bintang • Ganti Pemain`}
+          subtitle={`${stats.totalStars} bintang terkumpul`}
           onEditProfile={onEditProfile}
           onToggleSfx={onToggleSfx}
+          onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-4 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-4">
-          {/* Welcome Banner */}
-          <div className="bg-white/95 backdrop-blur-sm rounded-3xl border-2 border-sky-200 border-b-[5px] shadow-md p-4 flex items-center gap-3.5">
-            <AvatarBot
-              colorId={profile.botColor}
-              hatId={profile.botHat}
-              size="md"
-              mood="happy"
-            />
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-full">
-                <Sparkles className="w-3 h-3" />
-                QUR&apos;AN PLAY • JUZ 1–30
-              </span>
-              <h1 className="text-lg sm:text-xl font-black text-slate-800 truncate mt-0.5">
-                Ahlan, {profile.name || 'Sahabat'}!
+        <main className="px-4 pt-5 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-6">
+          {/* Kartu Sambutan */}
+          <section className="bg-white rounded-page border border-daun p-4 sm:p-5 flex items-center gap-4">
+            {audienceMode === 'anak' && (
+              <AvatarBot
+                colorId={profile.botColor}
+                hatId={profile.botHat}
+                size="md"
+                mood="happy"
+                animate={false}
+              />
+            )}
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center bg-daun text-sampul-gelap text-sm font-semibold px-3 py-0.5 rounded-chip">
+                  Juz 1 hingga 30
+                </span>
+                {audienceMode === 'dewasa' && (
+                  <span className="inline-flex items-center bg-halaman border border-daun text-tinta text-sm font-medium px-3 py-0.5 rounded-chip">
+                    {stats.murajaahToday} ayat murajaah hari ini
+                  </span>
+                )}
+              </div>
+              <h1 className="text-xl font-bold text-tinta truncate">
+                {audienceMode === 'anak'
+                  ? `Assalamu'alaikum, ${profile.name || 'Sahabat'}!`
+                  : `Assalamu'alaikum, ${profile.name || 'Sahabat'}`}
               </h1>
-              <p className="text-xs font-bold text-slate-500">
-                Pilih mode game hafalan Al-Qur&apos;an hari ini:
+              <p className="text-sm text-tinta/75">
+                {audienceMode === 'anak'
+                  ? 'Ayo pilih permainan hafalan Al-Qur\u2019an hari ini.'
+                  : 'Pilih mode latihan dan murajaah Al-Qur\u2019an.'}
               </p>
             </div>
-          </div>
+          </section>
 
-          {/* 3 Main Game Modes */}
+          {/* Tiga Menu Permainan Utama */}
           <section className="space-y-3">
-            <h2 className="text-xs font-black uppercase tracking-wider text-sky-900/70 px-1">
-              3 Menu Game Utama
+            <h2 className="text-base font-bold text-tinta px-1">
+              Menu utama
             </h2>
 
             {/* 1. Susun Ayat & Terjemahan */}
@@ -90,27 +116,27 @@ export default function HomeHub({
                 audioManager.playClick();
                 onSelectMode('juzList');
               }}
-              className="btn-3d w-full text-left bg-white/95 hover:bg-white rounded-3xl p-4 border-2 border-emerald-300 border-b-[6px] shadow-md flex items-center justify-between gap-3"
+              className="w-full min-h-[76px] text-left bg-white hover:bg-halaman rounded-card p-4 border border-daun border-l-4 border-l-sampul flex items-center justify-between gap-3 transition"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-13 h-13 w-12 h-12 rounded-2xl bg-emerald-500 text-white border-2 border-emerald-600 flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-12 h-12 rounded-card bg-sampul text-white flex items-center justify-center shrink-0">
                   <BookOpenCheck className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-base sm:text-lg text-slate-800">
+                    <span className="font-bold text-base sm:text-lg text-tinta">
                       Susun Ayat &amp; Arti
                     </span>
-                    <span className="text-[10px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">
-                      30 Juz
+                    <span className="text-sm font-semibold bg-daun text-sampul-gelap px-2.5 py-0.5 rounded-chip">
+                      30 juz
                     </span>
                   </div>
-                  <p className="text-xs font-bold text-slate-500 mt-0.5">
-                    Susun kata ayat mushaf &amp; terjemahan Kemenag RI per stage ({stats.stageCount} stage selesai)
+                  <p className="text-sm text-tinta/75">
+                    Susun kata ayat mushaf dan terjemahan Kemenag RI ({stats.stageCount} bagian selesai)
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-5 h-5 text-emerald-600 shrink-0" strokeWidth={3} />
+              <ChevronRight className="w-5 h-5 text-sampul shrink-0" />
             </button>
 
             {/* 2. Sambung Ayat */}
@@ -120,29 +146,29 @@ export default function HomeHub({
                 audioManager.playClick();
                 onSelectMode('sambungAyat');
               }}
-              className="btn-3d w-full text-left bg-white/95 hover:bg-white rounded-3xl p-4 border-2 border-sky-300 border-b-[6px] shadow-md flex items-center justify-between gap-3"
+              className="w-full min-h-[76px] text-left bg-white hover:bg-halaman rounded-card p-4 border border-daun border-l-4 border-l-bantuan flex items-center justify-between gap-3 transition"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-sky-500 text-white border-2 border-sky-600 flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-12 h-12 rounded-card bg-bantuan text-white flex items-center justify-center shrink-0">
                   <Link2 className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-base sm:text-lg text-slate-800">
+                    <span className="font-bold text-base sm:text-lg text-tinta">
                       Sambung Ayat
                     </span>
                     {stats.wrongCount > 0 && (
-                      <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                      <span className="text-sm font-semibold bg-emas/15 text-tinta border border-emas px-2.5 py-0.5 rounded-chip">
                         {stats.wrongCount} perlu diulang
                       </span>
                     )}
                   </div>
-                  <p className="text-xs font-bold text-slate-500 mt-0.5">
-                    Tebak ayat sesudah/sebelum dengan tingkat Mudah hingga Lafal Mirip + audio
+                  <p className="text-sm text-tinta/75">
+                    Tebak ayat sesudah atau sebelum beserta audio per ayat
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-5 h-5 text-sky-600 shrink-0" strokeWidth={3} />
+              <ChevronRight className="w-5 h-5 text-bantuan shrink-0" />
             </button>
 
             {/* 3. Murajaah */}
@@ -152,53 +178,53 @@ export default function HomeHub({
                 audioManager.playClick();
                 onSelectMode('murajaah');
               }}
-              className="btn-3d w-full text-left bg-white/95 hover:bg-white rounded-3xl p-4 border-2 border-amber-300 border-b-[6px] shadow-md flex items-center justify-between gap-3"
+              className="w-full min-h-[76px] text-left bg-white hover:bg-halaman rounded-card p-4 border border-daun border-l-4 border-l-emas flex items-center justify-between gap-3 transition"
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white border-2 border-amber-600 flex items-center justify-center shrink-0 shadow-sm">
-                  <Sparkles className="w-6 h-6" />
+                <div className="w-12 h-12 rounded-card bg-emas text-tinta flex items-center justify-center shrink-0">
+                  <RotateCw className="w-6 h-6" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-base sm:text-lg text-slate-800">
+                    <span className="font-bold text-base sm:text-lg text-tinta">
                       Murajaah
                     </span>
-                    <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
-                      ★ {stats.murajaahStars}
+                    <span className="text-sm font-semibold bg-daun text-tinta px-2.5 py-0.5 rounded-chip">
+                      {stats.murajaahStars} bintang
                     </span>
                   </div>
-                  <p className="text-xs font-bold text-slate-500 mt-0.5">
-                    Tebak Surat &amp; Lengkapi Ayat, Sambung Cepat, dan Tebak Terjemah (3 level)
+                  <p className="text-sm text-tinta/75">
+                    Tebak surat, lengkapi ayat, sambung cepat, dan tebak terjemah
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-5 h-5 text-amber-600 shrink-0" strokeWidth={3} />
+              <ChevronRight className="w-5 h-5 text-tinta shrink-0" />
             </button>
           </section>
 
-          {/* 2 Shared / Group Modes */}
-          <section className="space-y-2.5 pt-1">
-            <h2 className="text-xs font-black uppercase tracking-wider text-sky-900/70 px-1">
-              Mode Bersama
+          {/* Mode Bersama */}
+          <section className="space-y-3">
+            <h2 className="text-base font-bold text-tinta px-1">
+              Mode bersama
             </h2>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => {
                   audioManager.playClick();
                   onSelectMode('kelas');
                 }}
-                className="btn-3d text-left bg-white/95 hover:bg-white rounded-2xl p-3.5 border-2 border-indigo-200 border-b-[5px] shadow-sm flex flex-col gap-2"
+                className="w-full min-h-[76px] text-left bg-white hover:bg-halaman rounded-card p-4 border border-daun flex items-center gap-3.5 transition"
               >
-                <div className="w-10 h-10 rounded-xl bg-indigo-500 text-white border border-indigo-600 flex items-center justify-center">
+                <div className="w-11 h-11 rounded-card bg-sampul text-white flex items-center justify-center shrink-0">
                   <Presentation className="w-5 h-5" />
                 </div>
-                <div>
-                  <span className="block font-black text-sm text-slate-800">
+                <div className="min-w-0">
+                  <span className="block font-bold text-base text-tinta">
                     Mode Kelas
                   </span>
-                  <span className="block text-[11px] font-bold text-slate-500 leading-snug mt-0.5">
-                    Tampilan proyektor &amp; murojaah bareng
+                  <span className="block text-sm text-tinta/75 mt-0.5">
+                    Tampilan layar lebar dan murojaah bersama
                   </span>
                 </div>
               </button>
@@ -209,53 +235,24 @@ export default function HomeHub({
                   audioManager.playClick();
                   onSelectMode('duel');
                 }}
-                className="btn-3d text-left bg-white/95 hover:bg-white rounded-2xl p-3.5 border-2 border-rose-200 border-b-[5px] shadow-sm flex flex-col gap-2"
+                className="w-full min-h-[76px] text-left bg-white hover:bg-halaman rounded-card p-4 border border-daun flex items-center gap-3.5 transition"
               >
-                <div className="w-10 h-10 rounded-xl bg-rose-500 text-white border border-rose-600 flex items-center justify-center">
+                <div className="w-11 h-11 rounded-card bg-bantuan text-white flex items-center justify-center shrink-0">
                   <Swords className="w-5 h-5" />
                 </div>
-                <div>
-                  <span className="block font-black text-sm text-slate-800">
+                <div className="min-w-0">
+                  <span className="block font-bold text-base text-tinta">
                     Duel Room
                   </span>
-                  <span className="block text-[11px] font-bold text-slate-500 leading-snug mt-0.5">
-                    Lomba cepat tepat kode 5 huruf
+                  <span className="block text-sm text-tinta/75 mt-0.5">
+                    Lomba cepat tepat dengan kode lima huruf
                   </span>
                 </div>
               </button>
             </div>
           </section>
-
-          <div className="pt-4 pb-4 flex justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                audioManager.playClick();
-                setShowResetConfirm(true);
-              }}
-              className="btn-3d inline-flex items-center gap-2 bg-white/95 hover:bg-rose-50 text-rose-600 font-extrabold text-sm px-5 py-2.5 rounded-2xl border-2 border-rose-300 border-b-4 shadow-sm"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Reset Progres</span>
-            </button>
-          </div>
         </main>
       </div>
-
-      {showResetConfirm && (
-        <ConfirmResetModal
-          playerName={profile.name}
-          onCancel={() => {
-            audioManager.playClick();
-            setShowResetConfirm(false);
-          }}
-          onConfirm={() => {
-            audioManager.playWrong();
-            setShowResetConfirm(false);
-            onResetProgress();
-          }}
-        />
-      )}
-    </SkyBackground>
+    </AppShell>
   );
 }
