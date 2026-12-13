@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quran-play-v6';
+const CACHE_NAME = 'quran-play-v7';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.svg', './icon-512.svg'];
 
 self.addEventListener('install', (event) => {
@@ -31,7 +31,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for app shell & static assets
+  // Dokumen HTML / navigasi gunakan network-first agar pembaruan UI langsung tampil
+  const isDocument =
+    event.request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('/index.html');
+
+  if (isDocument) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Aset statis hashed & font gunakan cache-first
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;

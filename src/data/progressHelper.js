@@ -1,3 +1,4 @@
+import { JUZS } from './juzMeta.js';
 import { getSegmentsInJuz, getSurah } from './quranIndex.js';
 
 export function getSegmentKey(surahId, fromVerse, toVerse) {
@@ -129,5 +130,52 @@ export function getJuzProgress(juzNumber, profile) {
     maxStars,
     pct,
     isComplete: totalSegments > 0 && completedSegments === totalSegments,
+  };
+}
+
+/**
+ * Temukan bagian terakhir atau titik mulai yang direkomendasikan ("Lanjutkan: ...").
+ */
+export function getResumeTarget(profile) {
+  const juzOrder = [...JUZS].sort((a, b) => b.juz - a.juz);
+  for (const juzObj of juzOrder) {
+    for (const seg of juzObj.segments) {
+      const segProg = getSegmentProgress(seg, profile);
+      if (segProg.doneStages > 0 && !segProg.isComplete) {
+        const surah = getSurah(seg.surahId);
+        return {
+          juz: juzObj.juz,
+          segment: {
+            surahId: seg.surahId,
+            fromVerse: seg.fromVerse,
+            toVerse: seg.toVerse,
+            juz: juzObj.juz,
+          },
+          surahName: surah?.nameSimple || 'Surat',
+          stageNumber: segProg.doneStages + 1,
+          label: `Lanjutkan: Juz ${juzObj.juz}, ${surah?.nameSimple || 'Surat'} bagian ${
+            segProg.doneStages + 1
+          }`,
+        };
+      }
+    }
+  }
+
+  const juz30 = JUZS.find((j) => j.juz === 30) || JUZS[JUZS.length - 1];
+  const firstSeg = juz30?.segments?.[0];
+  const firstSurah = firstSeg ? getSurah(firstSeg.surahId) : null;
+  return {
+    juz: 30,
+    segment: firstSeg
+      ? {
+          surahId: firstSeg.surahId,
+          fromVerse: firstSeg.fromVerse,
+          toVerse: firstSeg.toVerse,
+          juz: 30,
+        }
+      : null,
+    surahName: firstSurah?.nameSimple || 'An-Naba',
+    stageNumber: 1,
+    label: `Lanjutkan: Juz 30, ${firstSurah?.nameSimple || 'An-Naba'} bagian 1`,
   };
 }

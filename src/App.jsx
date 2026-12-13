@@ -434,6 +434,11 @@ export default function App() {
           }
           setScreen(target);
         }}
+        onContinueSegment={(segment) => {
+          setSelectedJuz(segment.juz);
+          setActiveSegment(segment);
+          setScreen('play');
+        }}
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
         onOpenSettings={openSettings}

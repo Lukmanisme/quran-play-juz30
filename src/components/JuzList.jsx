@@ -12,7 +12,7 @@ import AppShell from './AppShell.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
 import { JUZS } from '../data/juzMeta.js';
 import { getSurah } from '../data/quranIndex.js';
-import { getJuzProgress, getSegmentProgress } from '../data/progressHelper.js';
+import { getJuzProgress, getResumeTarget } from '../data/progressHelper.js';
 import QuranService from '../services/QuranService.js';
 import VerseCache from '../services/VerseCache.js';
 import audioManager from '../services/AudioManager.js';
@@ -130,46 +130,7 @@ export default function JuzList({
     return { stats, completedJuzCount, totalStars, maxStars };
   }, [profile]);
 
-  // Temukan bagian terakhir atau titik mulai yang direkomendasikan ("Lanjutkan: ...")
-  const resumeTarget = useMemo(() => {
-    const juzOrder = [...JUZS].sort((a, b) => b.juz - a.juz);
-    for (const juzObj of juzOrder) {
-      for (const seg of juzObj.segments) {
-        const segProg = getSegmentProgress(seg, profile);
-        if (segProg.doneStages > 0 && !segProg.isComplete) {
-          const surah = getSurah(seg.surahId);
-          return {
-            juz: juzObj.juz,
-            segment: {
-              surahId: seg.surahId,
-              fromVerse: seg.fromVerse,
-              toVerse: seg.toVerse,
-              juz: juzObj.juz,
-            },
-            label: `Lanjutkan: Juz ${juzObj.juz}, ${surah?.nameSimple || 'Surat'} bagian ${
-              segProg.doneStages + 1
-            }`,
-          };
-        }
-      }
-    }
-
-    const juz30 = JUZS.find((j) => j.juz === 30) || JUZS[JUZS.length - 1];
-    const firstSeg = juz30?.segments?.[0];
-    const firstSurah = firstSeg ? getSurah(firstSeg.surahId) : null;
-    return {
-      juz: 30,
-      segment: firstSeg
-        ? {
-            surahId: firstSeg.surahId,
-            fromVerse: firstSeg.fromVerse,
-            toVerse: firstSeg.toVerse,
-            juz: 30,
-          }
-        : null,
-      label: `Lanjutkan: Juz 30, ${firstSurah?.nameSimple || 'An-Naba'} bagian 1`,
-    };
-  }, [profile]);
+  const resumeTarget = useMemo(() => getResumeTarget(profile), [profile]);
 
   const overallPct = Math.round((juzProgressStats.completedJuzCount / JUZS.length) * 100);
 
