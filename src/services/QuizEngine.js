@@ -156,23 +156,45 @@ export function generateMurajaahQuestions({
       const words = v.t.split(/\s+/).filter(Boolean);
       const canMaskWord = words.length >= 4 && (surahIdsInPool.length < 4 || Math.random() > 0.5);
       if (canMaskWord) {
-        const hideIdx = Math.floor(Math.random() * words.length);
+        const longIndices = words
+          .map((w, idx) => ({ w, idx }))
+          .filter((item) => item.w.length >= 3)
+          .map((item) => item.idx);
+        const hideIdx =
+          longIndices.length > 0
+            ? longIndices[Math.floor(Math.random() * longIndices.length)]
+            : Math.floor(Math.random() * words.length);
         const missing = words[hideIdx];
         const masked = words.map((w, i) => (i === hideIdx ? '______' : w)).join(' ');
+
+        const allCandidates = [];
+        for (const other of shuffleArray(pool.filter((x) => x.k !== v.k))) {
+          for (const candidate of other.t.split(/\s+/).filter(Boolean)) {
+            if (candidate && candidate !== missing) allCandidates.push(candidate);
+          }
+        }
         const wrongWords = [];
         const seenW = new Set([missing]);
-        for (const other of shuffleArray(pool.filter((x) => x.k !== v.k))) {
-          const ws = other.t.split(/\s+/).filter(Boolean);
-          const candidate = ws[Math.floor(Math.random() * ws.length)];
-          if (candidate && !seenW.has(candidate)) {
+        // Utamakan pengecoh dengan panjang huruf mirip agar tidak mudah ditebak secara visual
+        for (const candidate of allCandidates) {
+          if (Math.abs(candidate.length - missing.length) <= 3 && !seenW.has(candidate)) {
+            seenW.add(candidate);
+            wrongWords.push(candidate);
+            if (wrongWords.length >= 3) break;
+          }
+        }
+        for (const candidate of allCandidates) {
+          if (wrongWords.length >= 3) break;
+          if (!seenW.has(candidate)) {
             seenW.add(candidate);
             wrongWords.push(candidate);
           }
-          if (wrongWords.length >= 3) break;
         }
         return {
           tipe: 'arab',
           prompt: masked,
+          fullText: v.t,
+          hideAudioBeforeAnswer: true,
           sub: `Lengkapi kata yang hilang (${surahName}:${v.a})`,
           s: v.s,
           a: v.a,

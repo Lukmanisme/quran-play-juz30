@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quran-play-v12';
+const CACHE_NAME = 'quran-play-v13';
 const APP_SHELL = [
   './',
   './index.html',

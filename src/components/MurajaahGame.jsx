@@ -122,7 +122,7 @@ export default function MurajaahGame({
   const answered = session && session.chosenIdx !== null;
 
   useEffect(() => {
-    if (currentQ && !answered && profile.sfxEnabled) {
+    if (currentQ && !answered && profile.sfxEnabled && !currentQ.hideAudioBeforeAnswer) {
       audioManager.playAyahAudio(currentQ.s, currentQ.a, { globalAyahId: currentQ.g });
     }
   }, [currentQ, answered, profile.sfxEnabled]);
@@ -135,7 +135,14 @@ export default function MurajaahGame({
       if (!chosen) return;
 
       const ok = Boolean(chosen.benar);
-      if (ok && profile.sfxEnabled) {
+      if (q.hideAudioBeforeAnswer) {
+        if (!ok && typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(40);
+        }
+        if (profile.sfxEnabled) {
+          audioManager.playAyahAudio(q.s, q.a, { globalAyahId: q.g });
+        }
+      } else if (ok && profile.sfxEnabled) {
         audioManager.playCorrect();
       } else if (!ok && typeof navigator !== 'undefined' && navigator.vibrate) {
         navigator.vibrate(40);
@@ -334,18 +341,24 @@ export default function MurajaahGame({
               <span className="text-sm font-semibold text-tinta bg-daun/55 px-3 py-1 rounded-chip">
                 {currentQ.sub}
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  audioManager.playAyahAudio(currentQ.s, currentQ.a, {
-                    globalAyahId: currentQ.g,
-                  })
-                }
-                className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/50 text-tinta text-sm font-semibold border border-daun shrink-0 transition"
-              >
-                <Volume2 className="w-4 h-4 text-sampul" />
-                <span>Dengarkan ayat</span>
-              </button>
+              {!currentQ.hideAudioBeforeAnswer || answered ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    audioManager.playAyahAudio(currentQ.s, currentQ.a, {
+                      globalAyahId: currentQ.g,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/50 text-tinta text-sm font-semibold border border-daun shrink-0 transition"
+                >
+                  <Volume2 className="w-4 h-4 text-sampul" />
+                  <span>Dengarkan ayat</span>
+                </button>
+              ) : (
+                <span className="text-sm font-medium text-tinta/70 bg-halaman border border-daun px-3 py-1.5 rounded-chip">
+                  Audio diputar setelah menjawab
+                </span>
+              )}
             </div>
 
             <div
@@ -404,27 +417,38 @@ export default function MurajaahGame({
 
             {answered && (
               <div
-                className={`rounded-card border-2 p-4 flex items-center justify-between gap-3 animate-pop-in ${
+                className={`rounded-card border-2 p-4 space-y-3 animate-pop-in ${
                   isCorrectChosen
                     ? 'bg-daun/50 border-sampul text-sampul-gelap'
                     : 'bg-koreksi/10 border-koreksi text-tinta'
                 }`}
               >
-                <strong className="text-base font-bold">
-                  {isCorrectChosen
-                    ? audienceMode === 'anak'
-                      ? 'Bagus! Jawaban tepat!'
-                      : 'Jawaban tepat.'
-                    : 'Kurang tepat.'}
-                </strong>
-                <button
-                  type="button"
-                  onClick={nextQuestion}
-                  className="inline-flex items-center gap-1.5 min-h-[48px] px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white text-sm font-semibold transition"
-                >
-                  <span>{isLast ? 'Lihat hasil' : 'Lanjut'}</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                {currentQ.fullText && (
+                  <p
+                    dir="rtl"
+                    lang="ar"
+                    className="font-quran text-xl sm:text-2xl leading-[2.1] text-tinta bg-white/80 rounded-card px-3.5 py-2 border border-daun text-center"
+                  >
+                    {currentQ.fullText}
+                  </p>
+                )}
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <strong className="text-base font-bold">
+                    {isCorrectChosen
+                      ? audienceMode === 'anak'
+                        ? 'Bagus! Jawaban tepat!'
+                        : 'Jawaban tepat.'
+                      : 'Kurang tepat.'}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={nextQuestion}
+                    className="inline-flex items-center gap-1.5 min-h-[48px] px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white text-sm font-semibold transition"
+                  >
+                    <span>{isLast ? 'Lihat hasil' : 'Lanjut'}</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
           </main>
