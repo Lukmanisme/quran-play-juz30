@@ -14,7 +14,7 @@ export default function PlayerHeader({
   const isKids = (profile.audienceMode || 'anak') === 'anak';
 
   return (
-    <header className="sticky top-0 z-20 px-3 sm:px-4 pt-2.5 pb-2.5 bg-halaman border-b-2 border-daun">
+    <header className="sticky top-0 z-20 px-3 sm:px-4 lg:px-6 pt-2.5 pb-2.5 bg-halaman border-b-2 border-daun">
       <div className={`flex items-center justify-between gap-2 ${children ? 'mb-2.5' : ''}`}>
         <button
           type="button"

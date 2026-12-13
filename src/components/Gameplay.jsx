@@ -615,7 +615,7 @@ export default function Gameplay({
 
   return (
     <div className="min-h-[100dvh] w-full bg-halaman md:nusantara-canvas text-tinta flex justify-center md:py-3 md:px-4">
-      <div className="relative w-full max-w-4xl h-[100dvh] md:h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden bg-halaman md:rounded-page md:border-2 md:border-daun">
+      <div className="relative w-full max-w-6xl h-[100dvh] md:h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden bg-halaman md:rounded-page md:border-2 md:border-daun">
         {/* Header Fokus */}
         <header className="px-3 sm:px-5 pt-2.5 pb-2 bg-white border-b border-daun shrink-0">
           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -798,69 +798,74 @@ export default function Gameplay({
             </div>
           </div>
         ) : currentStage ? (
-          <>
-            {mode === 'mushaf' ? (
-              <MushafBoard
-                surah={surah}
-                stage={currentStage}
-                stageIndex={stageIndex}
-                cursor={mushafCursor}
-                arabicSize={arabicSize}
-                ghostText={ghostText}
-                onToggleGhostText={() => setGhostText((g) => !g)}
-                lastHintIndex={lastHintIndex}
-                recitingVerseNumber={recitingVerseNumber}
-                onListenAyah={handleListenAyah}
-                targetSlotRef={targetSlotRef}
-                inFlightKeys={inFlightKeys}
-              />
-            ) : (
-              <TranslationBoard
-                surah={surah}
-                verse={currentTrVerse}
-                stageIndex={stageIndex}
-                verseIndex={trVerseIndex}
-                wordCursor={trWordCursor}
-                arabicSize={arabicSize}
-                ghostText={ghostText}
-                onToggleGhostText={() => setGhostText((g) => !g)}
-                lastHintIndex={lastHintIndex}
-                recitingVerseNumber={recitingVerseNumber}
-                onListenAyah={handleListenAyah}
-                targetSlotRef={targetSlotRef}
-                inFlightKeys={inFlightKeys}
-              />
-            )}
-
-            {/* Pendamping lembut khusus mode Anak (tidak pernah menutupi teks Arab) */}
-            {audienceMode === 'anak' && (
-              <div className="px-3.5 pb-1 flex items-center gap-2 shrink-0">
-                <AvatarBot
-                  colorId={profile.botColor}
-                  hatId={profile.botHat}
-                  size="xs"
-                  animate={false}
-                  mood={wrongChoiceId ? 'sad' : combo >= 3 ? 'celebrate' : 'happy'}
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+              {mode === 'mushaf' ? (
+                <MushafBoard
+                  surah={surah}
+                  stage={currentStage}
+                  stageIndex={stageIndex}
+                  cursor={mushafCursor}
+                  arabicSize={arabicSize}
+                  ghostText={ghostText}
+                  onToggleGhostText={() => setGhostText((g) => !g)}
+                  lastHintIndex={lastHintIndex}
+                  recitingVerseNumber={recitingVerseNumber}
+                  onListenAyah={handleListenAyah}
+                  targetSlotRef={targetSlotRef}
+                  inFlightKeys={inFlightKeys}
                 />
-                <span className="text-sm font-medium text-tinta bg-white border border-daun px-2.5 py-0.5 rounded-chip truncate">
-                  {botNote}
-                </span>
-              </div>
-            )}
+              ) : (
+                <TranslationBoard
+                  surah={surah}
+                  verse={currentTrVerse}
+                  stageIndex={stageIndex}
+                  verseIndex={trVerseIndex}
+                  wordCursor={trWordCursor}
+                  arabicSize={arabicSize}
+                  ghostText={ghostText}
+                  onToggleGhostText={() => setGhostText((g) => !g)}
+                  lastHintIndex={lastHintIndex}
+                  recitingVerseNumber={recitingVerseNumber}
+                  onListenAyah={handleListenAyah}
+                  targetSlotRef={targetSlotRef}
+                  inFlightKeys={inFlightKeys}
+                />
+              )}
+            </div>
 
-            <WordBank
-              choices={choices}
-              mode={mode}
-              audienceMode={audienceMode}
-              hintsLeft={hintsLeft}
-              wrongChoiceId={wrongChoiceId}
-              highlightedHintId={null}
-              disabled={isWin || isGameOver || isFinishingStage}
-              gridRef={wordBankGridRef}
-              onSelectChoice={handleSelectChoice}
-              onUseHint={handleUseHint}
-            />
-          </>
+            <div className="flex flex-col shrink-0 lg:w-[380px] xl:w-[420px] lg:border-l lg:border-daun lg:bg-white">
+              {/* Pendamping lembut khusus mode Anak (tidak pernah menutupi teks Arab) */}
+              {audienceMode === 'anak' && (
+                <div className="px-3.5 pb-1 lg:px-5 lg:pt-4 lg:pb-0 flex items-center gap-2 shrink-0">
+                  <AvatarBot
+                    colorId={profile.botColor}
+                    hatId={profile.botHat}
+                    size="xs"
+                    animate={false}
+                    mood={wrongChoiceId ? 'sad' : combo >= 3 ? 'celebrate' : 'happy'}
+                  />
+                  <span className="text-sm font-medium text-tinta bg-white lg:bg-halaman border border-daun px-2.5 py-0.5 lg:py-1 rounded-chip truncate">
+                    {botNote}
+                  </span>
+                </div>
+              )}
+
+              <WordBank
+                choices={choices}
+                mode={mode}
+                audienceMode={audienceMode}
+                hintsLeft={hintsLeft}
+                wrongChoiceId={wrongChoiceId}
+                highlightedHintId={null}
+                disabled={isWin || isGameOver || isFinishingStage}
+                dockedDesktop
+                gridRef={wordBankGridRef}
+                onSelectChoice={handleSelectChoice}
+                onUseHint={handleUseHint}
+              />
+            </div>
+          </div>
         ) : null}
 
         {/* Popup Bagian Selesai */}

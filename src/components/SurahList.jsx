@@ -96,7 +96,7 @@ export default function SurahList({
           </div>
         </PlayerHeader>
 
-        <main className="px-4 pt-4 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-4">
+        <main className="px-4 lg:px-6 pt-4 flex-1 flex flex-col w-full space-y-4">
           {/* Bar Kembali & Urutkan */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -129,8 +129,8 @@ export default function SurahList({
             </button>
           </div>
 
-          {/* Daftar Surat (divide-y divide-daun) */}
-          <div className="bg-white rounded-page border border-daun divide-y divide-daun overflow-hidden">
+          {/* Daftar Surat (1 kolom di HP, 2 kolom rapi di tablet/laptop) */}
+          <div className="bg-white rounded-page border border-daun divide-y divide-daun md:divide-y-0 md:grid md:grid-cols-2 md:gap-px md:bg-daun overflow-hidden">
             {sortedSegments.map((seg) => {
               const { surah, fromVerse, toVerse, isPartial } = seg;
               const segProg = getSegmentProgress(seg, profile);
@@ -153,8 +153,8 @@ export default function SurahList({
                   }}
                   className={`w-full min-h-[72px] text-left p-4 flex items-center justify-between gap-3 transition ${
                     segProg.isComplete
-                      ? 'bg-daun/25 hover:bg-daun/45'
-                      : 'hover:bg-halaman'
+                      ? 'bg-halaman hover:bg-daun/45'
+                      : 'bg-white hover:bg-halaman'
                   }`}
                 >
                   <div className="flex items-center gap-3.5 min-w-0">

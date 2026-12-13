@@ -6,10 +6,16 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#F6FAF7",
   "theme_color": "#0F5C4A",
   "lang": "id",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://quranplay.lukmanisme.my.id/manifest.webmanifest"
+    }
+  ],
   "icons": [
     {
       "src": "./icon-192.png",

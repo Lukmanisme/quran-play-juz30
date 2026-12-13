@@ -9,6 +9,7 @@ export default function WordBank({
   wrongChoiceId,
   highlightedHintId,
   disabled,
+  dockedDesktop = false,
   gridRef,
   onSelectChoice,
   onUseHint,
@@ -19,10 +20,14 @@ export default function WordBank({
   return (
     <section
       aria-label="Pilihan kata"
-      className="bg-white border-t-2 border-daun rounded-t-page px-3.5 sm:px-6 pt-2.5 pb-3 shrink-0"
+      className={`bg-white border-t-2 border-daun rounded-t-page px-3.5 sm:px-6 pt-2.5 pb-3 shrink-0 ${
+        dockedDesktop
+          ? 'lg:border-t-0 lg:rounded-none lg:px-5 lg:py-5 lg:flex-1 lg:flex lg:flex-col lg:justify-center'
+          : ''
+      }`}
     >
       {/* Label + Tombol Bantuan */}
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="flex items-center justify-between gap-2 mb-2 lg:mb-4">
         <span className="text-base font-bold text-tinta">
           Pilih kata berikutnya
         </span>
@@ -48,8 +53,8 @@ export default function WordBank({
         ref={gridRef}
         className={
           isKids
-            ? 'grid grid-cols-2 gap-2.5'
-            : 'grid grid-cols-2 sm:grid-cols-3 gap-2'
+            ? 'grid grid-cols-2 gap-2.5 lg:gap-3'
+            : `grid grid-cols-2 gap-2 lg:gap-2.5 ${dockedDesktop ? 'sm:grid-cols-3 lg:grid-cols-2' : 'sm:grid-cols-3'}`
         }
       >
         {choices.map((choice, idx) => {
@@ -67,7 +72,7 @@ export default function WordBank({
               lang={isArabic ? 'ar' : 'id'}
               aria-label={`Pilihan ${idx + 1}: ${choice.text}`}
               className={`btn-3d relative px-3 py-2 rounded-card border-2 border-b-[4px] flex items-center justify-center gap-2 text-center transition ${
-                isKids ? 'min-h-[64px]' : 'min-h-[52px]'
+                isKids ? 'min-h-[64px] lg:min-h-[76px]' : 'min-h-[52px] lg:min-h-[62px]'
               } ${
                 isWrong
                   ? 'bg-koreksi/10 border-koreksi text-koreksi animate-shake'
@@ -96,6 +101,12 @@ export default function WordBank({
           );
         })}
       </div>
+
+      {dockedDesktop && choices.length > 0 && (
+        <p className="hidden lg:block text-sm text-tinta/65 mt-4 text-center">
+          Pintasan keyboard: tombol 1–{choices.length} pilih kata, H untuk bantuan.
+        </p>
+      )}
     </section>
   );
 }

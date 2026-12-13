@@ -41,6 +41,19 @@ function getTodayIsoDate() {
   return `${y}-${m}-${d}`;
 }
 
+const PWA_INSTALLED_KEY = 'quran_play_pwa_installed';
+
+function checkStandaloneDisplayMode() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
+    window.matchMedia?.('(display-mode: minimal-ui)')?.matches ||
+    window.navigator?.standalone === true ||
+    (typeof document !== 'undefined' && document.referrer?.startsWith('android-app://'))
+  );
+}
+
 export default function App() {
   const [profile, setProfile] = useState(() => StorageService.loadProfile());
   const [screen, setScreen] = useState(() =>
@@ -51,11 +64,12 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isStandalone, setIsStandalone] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return (
-      window.matchMedia?.('(display-mode: standalone)')?.matches ||
-      window.navigator?.standalone === true
-    );
+    if (checkStandaloneDisplayMode()) return true;
+    try {
+      return localStorage.getItem(PWA_INSTALLED_KEY) === 'true';
+    } catch {
+      return false;
+    }
   });
 
   useEffect(() => {
@@ -64,13 +78,51 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
+
+    if (checkStandaloneDisplayMode()) {
+      setIsStandalone(true);
+      try {
+        localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+      } catch {
+        // Abaikan
+      }
+    } else if (typeof navigator?.getInstalledRelatedApps === 'function') {
+      navigator
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            setIsStandalone(true);
+            try {
+              localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+            } catch {
+              // Abaikan
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
     const handleBeforeInstall = (e) => {
       e.preventDefault();
+      // Browser hanya menembakkan beforeinstallprompt jika app belum terpasang
+      try {
+        localStorage.removeItem(PWA_INSTALLED_KEY);
+      } catch {
+        // Abaikan
+      }
+      if (!checkStandaloneDisplayMode()) {
+        setIsStandalone(false);
+      }
       setInstallPrompt(e);
     };
     const handleAppInstalled = () => {
       setInstallPrompt(null);
       setIsStandalone(true);
+      try {
+        localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+      } catch {
+        // Abaikan
+      }
     };
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleAppInstalled);
@@ -87,6 +139,12 @@ export default function App() {
       const choice = await installPrompt.userChoice;
       if (choice?.outcome === 'accepted') {
         setInstallPrompt(null);
+        setIsStandalone(true);
+        try {
+          localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+        } catch {
+          // Abaikan
+        }
         return true;
       }
     } catch {
