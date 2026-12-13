@@ -323,7 +323,7 @@ export default function SambungAyatGame({
 
     return (
       <AppShell wide>
-        <div className="flex-1 flex flex-col max-w-3xl w-full mx-auto bg-white md:my-3 md:rounded-page md:border md:border-daun overflow-hidden">
+        <div className="flex-1 flex flex-col max-w-5xl w-full mx-auto bg-white md:my-4 md:rounded-page md:border md:border-daun overflow-hidden">
           <header className="px-4 pt-3 pb-3 bg-white border-b border-daun space-y-2.5 shrink-0">
             <div className="flex items-center justify-between gap-2">
               <button
@@ -509,7 +509,7 @@ export default function SambungAyatGame({
           onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-4 flex-1 flex flex-col max-w-xl w-full mx-auto space-y-4">
+        <main className="px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 flex-1 flex flex-col max-w-5xl w-full mx-auto space-y-4">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -526,7 +526,7 @@ export default function SambungAyatGame({
           </div>
 
           <div className="bg-white rounded-page border border-daun p-5 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               <label className="block space-y-1">
                 <span className="block text-sm font-semibold text-tinta">
                   Pilih Juz

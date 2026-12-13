@@ -615,7 +615,7 @@ export default function Gameplay({
 
   return (
     <div className="min-h-[100dvh] w-full bg-halaman md:nusantara-canvas text-tinta flex justify-center md:py-3 md:px-4">
-      <div className="relative w-full max-w-6xl h-[100dvh] md:h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden bg-halaman md:rounded-page md:border-2 md:border-daun">
+      <div className="relative w-full max-w-7xl h-[100dvh] md:h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden bg-halaman md:rounded-page md:border-2 md:border-daun">
         {/* Header Fokus */}
         <header className="px-3 sm:px-5 pt-2.5 pb-2 bg-white border-b border-daun shrink-0">
           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -834,7 +834,7 @@ export default function Gameplay({
               )}
             </div>
 
-            <div className="flex flex-col shrink-0 lg:w-[380px] xl:w-[420px] lg:border-l lg:border-daun lg:bg-white">
+            <div className="flex flex-col shrink-0 lg:w-[420px] xl:w-[460px] lg:border-l lg:border-daun lg:bg-white">
               {/* Pendamping lembut khusus mode Anak (tidak pernah menutupi teks Arab) */}
               {audienceMode === 'anak' && (
                 <div className="px-3.5 pb-1 lg:px-5 lg:pt-4 lg:pb-0 flex items-center gap-2 shrink-0">

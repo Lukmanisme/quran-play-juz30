@@ -165,7 +165,7 @@ export default function JuzList({
           </div>
         </PlayerHeader>
 
-        <main className="px-4 lg:px-6 pt-4 flex-1 flex flex-col w-full space-y-4">
+        <main className="px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 flex-1 flex flex-col max-w-7xl w-full mx-auto space-y-4">
           {/* Kartu Lanjutkan */}
           {resumeTarget && (
             <button
@@ -233,8 +233,8 @@ export default function JuzList({
             </button>
           </div>
 
-          {/* Daftar 30 Juz (1 kolom di HP, 2 kolom rapi di tablet/laptop) */}
-          <div className="bg-white rounded-page border border-daun divide-y divide-daun md:divide-y-0 md:grid md:grid-cols-2 md:gap-px md:bg-daun overflow-hidden">
+          {/* Daftar 30 Juz (1 kolom di HP, 2 kolom di tablet, 3 kolom di laptop) */}
+          <div className="bg-white rounded-page border border-daun divide-y divide-daun md:divide-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-px md:bg-daun overflow-hidden">
             {sortedJuzs.map((juz) => {
               const isJuz30 = juz.juz === 30;
               const firstSeg = juz.segments[0];

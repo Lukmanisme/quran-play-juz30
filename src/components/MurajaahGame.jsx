@@ -286,7 +286,7 @@ export default function MurajaahGame({
 
     return (
       <AppShell wide>
-        <div className="flex-1 flex flex-col max-w-3xl w-full mx-auto bg-white md:my-3 md:rounded-page md:border md:border-daun overflow-hidden">
+        <div className="flex-1 flex flex-col max-w-5xl w-full mx-auto bg-white md:my-4 md:rounded-page md:border md:border-daun overflow-hidden">
           <header className="px-4 pt-3 pb-3 bg-white border-b border-daun space-y-2.5 shrink-0">
             <div className="flex items-center justify-between gap-2">
               <button
@@ -444,7 +444,7 @@ export default function MurajaahGame({
           onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-4 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-4">
+        <main className="px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 flex-1 flex flex-col max-w-6xl w-full mx-auto space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <button
               type="button"
@@ -487,7 +487,7 @@ export default function MurajaahGame({
                 </p>
               </div>
 
-              <div className="bg-white rounded-page border border-daun divide-y divide-daun overflow-hidden">
+              <div className="bg-white rounded-page border border-daun divide-y divide-daun lg:divide-y-0 lg:grid lg:grid-cols-3 lg:gap-px lg:bg-daun overflow-hidden">
                 {CATEGORIES.map((c) => {
                   const Icon = c.Icon;
                   const tot = [1, 2, 3].reduce(
@@ -503,7 +503,7 @@ export default function MurajaahGame({
                         setErrorMsg('');
                         setActiveCat(c);
                       }}
-                      className="w-full min-h-[84px] text-left p-4 hover:bg-halaman flex items-center justify-between gap-3.5 transition"
+                      className="w-full min-h-[84px] text-left p-4 sm:p-5 bg-white hover:bg-halaman flex items-center justify-between gap-3.5 transition"
                     >
                       <div className="flex items-start gap-3.5 min-w-0">
                         <div className="w-11 h-11 rounded-card bg-daun text-sampul-gelap flex items-center justify-center shrink-0">
@@ -551,7 +551,7 @@ export default function MurajaahGame({
                 </div>
               )}
 
-              <div className="bg-white rounded-page border border-daun divide-y divide-daun overflow-hidden">
+              <div className="bg-white rounded-page border border-daun divide-y divide-daun lg:divide-y-0 lg:grid lg:grid-cols-3 lg:gap-px lg:bg-daun overflow-hidden">
                 {levels.map((l) => {
                   const st = profile.murajaahStars?.[getStarKey(juz, activeCat.id, l.lv)] || 0;
                   return (

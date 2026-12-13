@@ -98,7 +98,7 @@ export default function KelasMode({
           onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-4 flex-1 flex flex-col max-w-3xl w-full mx-auto space-y-4">
+        <main className="px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 flex-1 flex flex-col max-w-5xl w-full mx-auto space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <button
               type="button"

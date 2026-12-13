@@ -533,6 +533,10 @@ export default function App() {
           }
           setScreen(target);
         }}
+        onSelectJuz={(juzNum) => {
+          setSelectedJuz(juzNum);
+          setScreen('surahList');
+        }}
         onContinueSegment={(segment) => {
           setSelectedJuz(segment.juz);
           setActiveSegment(segment);
