@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { JUZS } from './data/juzMeta.js';
 import { getSegmentsInJuz } from './data/quranIndex.js';
 import { getSegmentKey } from './data/progressHelper.js';
@@ -6,6 +6,7 @@ import { ENABLED_JUZ } from './config.js';
 import StorageService from './services/StorageService.js';
 import VerseCache from './services/VerseCache.js';
 import audioManager from './services/AudioManager.js';
+import { earnPs4Coins, fetchPs4Wallet, isZaidanProfile } from './services/WalletService.js';
 import LoginProfile from './components/LoginProfile.jsx';
 import HomeHub from './components/HomeHub.jsx';
 import JuzList from './components/JuzList.jsx';
@@ -71,6 +72,33 @@ export default function App() {
       return false;
     }
   });
+  const [ps4Wallet, setPs4Wallet] = useState(null);
+  const profileNameRef = useRef(profile.name);
+  profileNameRef.current = profile.name;
+
+  useEffect(() => {
+    let active = true;
+    if (!isZaidanProfile(profile)) {
+      setPs4Wallet(null);
+      return undefined;
+    }
+    fetchPs4Wallet().then((w) => {
+      if (active && w) setPs4Wallet(w);
+    });
+    return () => {
+      active = false;
+    };
+  }, [profile.name]);
+
+  const syncCoinsToPs4 = useCallback((amount, source, detail) => {
+    const playerName = profileNameRef.current;
+    if (!playerName || playerName.trim().toLowerCase() !== 'zaidan' || !amount) return;
+    earnPs4Coins({ playerName, amount, source, detail }).then((res) => {
+      if (res && typeof res.balance_points === 'number') {
+        setPs4Wallet(res);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     StorageService.migrateOldSurahCacheToIndexedDB(VerseCache).catch(() => {});
@@ -314,7 +342,12 @@ export default function App() {
   }, []);
 
   const handleCompleteStage = useCallback(
-    ({ stageId, stars, score, earnedCoins, mode }) => {
+    ({ stageId, surahId, stars, score, earnedCoins, mode }) => {
+      syncCoinsToPs4(
+        earnedCoins,
+        'quranplay_susun',
+        `Susun Ayat Surat ${surahId || ''} (${stageId})`
+      );
       setProfile((prev) => {
         const existing = prev.stageProgress?.[stageId] || {
           stars: 0,
@@ -338,7 +371,7 @@ export default function App() {
         };
       });
     },
-    []
+    [syncCoinsToPs4]
   );
 
   const handleRecordSambungAnswer = useCallback((verseKey, isCorrect) => {
@@ -360,27 +393,35 @@ export default function App() {
     });
   }, []);
 
-  const handleCompleteSambungSession = useCallback(({ earnedCoins }) => {
-    if (!earnedCoins) return;
-    setProfile((prev) => ({
-      ...prev,
-      coins: (prev.coins || 0) + earnedCoins,
-    }));
-  }, []);
-
-  const handleCompleteMurajaah = useCallback(({ starKey, stars, earnedCoins }) => {
-    setProfile((prev) => {
-      const prevStars = prev.murajaahStars?.[starKey] || 0;
-      return {
+  const handleCompleteSambungSession = useCallback(
+    ({ earnedCoins }) => {
+      if (!earnedCoins) return;
+      syncCoinsToPs4(earnedCoins, 'quranplay_sambung', "Sambung Ayat (Qur'an Play)");
+      setProfile((prev) => ({
         ...prev,
-        coins: (prev.coins || 0) + (earnedCoins || 0),
-        murajaahStars: {
-          ...(prev.murajaahStars || {}),
-          [starKey]: Math.max(prevStars, stars || 0),
-        },
-      };
-    });
-  }, []);
+        coins: (prev.coins || 0) + earnedCoins,
+      }));
+    },
+    [syncCoinsToPs4]
+  );
+
+  const handleCompleteMurajaah = useCallback(
+    ({ starKey, stars, earnedCoins }) => {
+      syncCoinsToPs4(earnedCoins, 'quranplay_murajaah', `Murajaah (${starKey})`);
+      setProfile((prev) => {
+        const prevStars = prev.murajaahStars?.[starKey] || 0;
+        return {
+          ...prev,
+          coins: (prev.coins || 0) + (earnedCoins || 0),
+          murajaahStars: {
+            ...(prev.murajaahStars || {}),
+            [starKey]: Math.max(prevStars, stars || 0),
+          },
+        };
+      });
+    },
+    [syncCoinsToPs4]
+  );
 
   const handleNextJuz = () => {
     if (!nextJuz) return;
@@ -548,6 +589,7 @@ export default function App() {
         canInstallPwa={Boolean(installPrompt)}
         isStandalone={isStandalone}
         onInstallPwa={handleInstallPwa}
+        ps4Wallet={isZaidanProfile(profile) ? ps4Wallet : null}
       />
     );
   }

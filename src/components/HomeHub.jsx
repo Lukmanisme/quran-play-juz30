@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   BookOpenCheck,
   ChevronRight,
+  Gamepad2,
   Link2,
   Play,
   Presentation,
@@ -45,6 +46,7 @@ export default function HomeHub({
   canInstallPwa = false,
   isStandalone = false,
   onInstallPwa,
+  ps4Wallet = null,
 }) {
   const audienceMode = profile?.audienceMode === 'dewasa' ? 'dewasa' : 'anak';
   const [installDismissed, setInstallDismissed] = useState(() => {
@@ -457,6 +459,32 @@ export default function HomeHub({
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
+              )}
+
+              {ps4Wallet && (
+                <section className="bg-white rounded-page border-2 border-emas p-4 sm:p-5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-10 h-10 rounded-card bg-emas text-tinta flex items-center justify-center shrink-0">
+                        <Gamepad2 className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-sm font-semibold text-tinta/75">
+                          Saldo PS4 Timer (Zaidan)
+                        </span>
+                        <span className="block text-lg font-bold text-sampul-gelap">
+                          {ps4Wallet.available_minutes || 0} menit
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold bg-daun text-sampul-gelap px-3 py-1 rounded-chip shrink-0">
+                      {ps4Wallet.balance_points || 0} koin
+                    </span>
+                  </div>
+                  <p className="text-sm text-tinta/75">
+                    Hari ini {ps4Wallet.daily_earned || 0}/{ps4Wallet.daily_limit || 1200} koin (10 koin = 1 menit PS4)
+                  </p>
+                </section>
               )}
 
               <section className="space-y-3">
