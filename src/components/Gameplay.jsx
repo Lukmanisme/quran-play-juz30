@@ -614,35 +614,35 @@ export default function Gameplay({
   }, [stages.length, currentStage, stageIndex]);
 
   return (
-    <div className="min-h-[100dvh] w-full bg-halaman text-tinta flex justify-center md:py-3 md:px-4">
+    <div className="min-h-[100dvh] w-full bg-halaman md:nusantara-canvas text-tinta flex justify-center md:py-3 md:px-4">
       <div className="relative w-full max-w-4xl h-[100dvh] md:h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden bg-halaman md:rounded-page md:border-2 md:border-daun">
         {/* Header Fokus */}
-        <header className="px-3 sm:px-5 pt-3 pb-2.5 bg-white border-b border-daun shrink-0">
-          <div className="flex items-center justify-between gap-2 mb-2">
+        <header className="px-3 sm:px-5 pt-2.5 pb-2 bg-white border-b border-daun shrink-0">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
             <button
               type="button"
               onClick={handleExit}
               aria-label="Kembali ke daftar surat"
-              className="w-12 h-12 rounded-card bg-halaman hover:bg-daun/50 border border-daun flex items-center justify-center text-tinta shrink-0 transition"
+              className="w-11 h-11 sm:w-12 sm:h-12 rounded-card bg-halaman hover:bg-daun/50 border border-daun flex items-center justify-center text-tinta shrink-0 transition"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
 
-            <div className="text-center min-w-0 flex-1">
-              <div className="flex items-center justify-center gap-2">
-                <span className="font-bold text-tinta text-base sm:text-lg truncate">
+            <div className="text-center min-w-0 flex-1 space-y-0.5">
+              <div className="flex items-baseline justify-center gap-1.5">
+                <span className="font-bold text-tinta text-base sm:text-lg truncate leading-snug">
                   {surah.nameSimple}
                 </span>
                 <span
                   dir="rtl"
                   lang="ar"
-                  className="font-quran text-xl text-sampul-gelap leading-none shrink-0"
+                  className="font-quran text-lg sm:text-xl text-sampul-gelap leading-normal shrink-0"
                 >
                   {surah.nameArabic}
                 </span>
               </div>
               {progressLabel && (
-                <p className="text-sm font-medium text-tinta/75 truncate">
+                <p className="text-sm font-medium text-tinta/75 leading-tight truncate">
                   {progressLabel}
                 </p>
               )}
@@ -661,7 +661,7 @@ export default function Gameplay({
                   }`}
                 >
                   <BookOpenCheck className="w-4 h-4 shrink-0" />
-                  <span className="hidden min-[380px]:inline">Ayat</span>
+                  <span className="hidden sm:inline">Ayat</span>
                 </button>
                 <button
                   type="button"
@@ -674,7 +674,7 @@ export default function Gameplay({
                   }`}
                 >
                   <Languages className="w-4 h-4 shrink-0" />
-                  <span className="hidden min-[380px]:inline">Arti</span>
+                  <span className="hidden sm:inline">Arti</span>
                 </button>
               </div>
 
@@ -687,7 +687,7 @@ export default function Gameplay({
                   }}
                   aria-label="Pengaturan"
                   title="Pengaturan"
-                  className="w-12 h-12 rounded-card bg-halaman hover:bg-daun/50 border border-daun flex items-center justify-center text-tinta shrink-0 transition"
+                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-card bg-halaman hover:bg-daun/50 border border-daun flex items-center justify-center text-tinta shrink-0 transition"
                 >
                   <Settings className="w-5 h-5" />
                 </button>
@@ -696,9 +696,9 @@ export default function Gameplay({
           </div>
 
           {/* Bar Kesempatan & Pilih Bagian */}
-          <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+          <div className="flex items-center justify-between gap-1.5 pt-0.5">
             <div
-              className="flex items-center gap-1"
+              className="flex items-center gap-0.5 sm:gap-1 shrink-0"
               aria-label={`${lives} kesempatan tersisa`}
             >
               {Array.from({ length: MAX_LIVES }, (_, idx) => {
@@ -706,7 +706,7 @@ export default function Gameplay({
                 return (
                   <Heart
                     key={idx}
-                    className={`w-5 h-5 transition-colors ${
+                    className={`w-4 h-4 sm:w-5 sm:h-5 transition-colors ${
                       alive
                         ? 'text-koreksi fill-koreksi'
                         : 'text-daun fill-daun/35'
@@ -716,7 +716,7 @@ export default function Gameplay({
               })}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
               {stages.length > 1 && (
                 <select
                   aria-label="Pilih bagian"
@@ -725,13 +725,13 @@ export default function Gameplay({
                     audioManager.playClick();
                     resetStageState(Number(e.target.value));
                   }}
-                  className="min-h-[48px] bg-halaman border border-daun rounded-card px-3 text-sm font-semibold text-tinta focus:outline-none focus:border-bantuan"
+                  className="min-h-[44px] sm:min-h-[48px] max-w-[146px] sm:max-w-none bg-halaman border border-daun rounded-card px-2 sm:px-3 text-sm font-semibold text-tinta truncate focus:outline-none focus:border-bantuan"
                 >
                   {stages.map((st, idx) => {
                     const done = (profile.stageProgress?.[st.stageId]?.stars || 0) > 0;
                     return (
                       <option key={st.stageId} value={idx}>
-                        {done ? 'Selesai - ' : ''}Bagian {idx + 1} (Ayat {st.startVerse}–{st.endVerse})
+                        {done ? 'Selesai - ' : ''}Bagian {idx + 1} ({st.startVerse}–{st.endVerse})
                       </option>
                     );
                   })}
@@ -745,7 +745,7 @@ export default function Gameplay({
                   resetStageState(stageIndex);
                 }}
                 title="Ulangi bagian ini dari awal"
-                className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/50 border border-daun text-sm font-semibold text-tinta transition"
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[48px] px-2.5 sm:px-3.5 rounded-card bg-halaman hover:bg-daun/50 border border-daun text-sm font-semibold text-tinta shrink-0 transition"
               >
                 <RotateCcw className="w-4 h-4 shrink-0" />
                 <span>Ulangi</span>
@@ -834,7 +834,7 @@ export default function Gameplay({
 
             {/* Pendamping lembut khusus mode Anak (tidak pernah menutupi teks Arab) */}
             {audienceMode === 'anak' && (
-              <div className="px-4 pb-1.5 flex items-center gap-2 shrink-0">
+              <div className="px-3.5 pb-1 flex items-center gap-2 shrink-0">
                 <AvatarBot
                   colorId={profile.botColor}
                   hatId={profile.botHat}
@@ -842,7 +842,7 @@ export default function Gameplay({
                   animate={false}
                   mood={wrongChoiceId ? 'sad' : combo >= 3 ? 'celebrate' : 'happy'}
                 />
-                <span className="text-sm font-medium text-tinta bg-white border border-daun px-3 py-1 rounded-chip">
+                <span className="text-sm font-medium text-tinta bg-white border border-daun px-2.5 py-0.5 rounded-chip truncate">
                   {botNote}
                 </span>
               </div>

@@ -14,8 +14,8 @@ export default function PlayerHeader({
   const isKids = (profile.audienceMode || 'anak') === 'anak';
 
   return (
-    <header className="sticky top-0 z-20 px-4 pt-3 pb-3 bg-halaman border-b-2 border-daun">
-      <div className="flex items-center justify-between gap-2 mb-2.5">
+    <header className="sticky top-0 z-20 px-3 sm:px-4 pt-2.5 pb-2.5 bg-halaman border-b-2 border-daun">
+      <div className={`flex items-center justify-between gap-2 ${children ? 'mb-2.5' : ''}`}>
         <button
           type="button"
           onClick={() => {
@@ -23,33 +23,34 @@ export default function PlayerHeader({
             onEditProfile();
           }}
           aria-label="Ganti pemain"
-          className="min-h-[48px] flex items-center gap-2.5 bg-white pl-2 pr-3 py-1.5 rounded-card border-2 border-daun hover:border-sampul/50 min-w-0 transition"
+          className="min-h-[48px] flex items-center gap-2 bg-white pl-1.5 pr-2.5 py-1 rounded-card border-2 border-daun hover:border-sampul/50 min-w-0 transition"
         >
           <AvatarBot
             colorId={profile.botColor}
             hatId={profile.botHat}
             size="xs"
+            animate={false}
           />
           <div className="text-left min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="font-bold text-base text-tinta truncate max-w-[130px]">
+              <span className="font-bold text-sm sm:text-base text-tinta truncate">
                 {profile.name || 'Sahabat'}
               </span>
               <Users className="w-4 h-4 text-sampul shrink-0" />
             </div>
-            <span className="block text-sm font-medium text-sampul-gelap truncate">
+            <span className="block text-sm font-medium text-sampul-gelap whitespace-nowrap">
               {subtitle || 'Ganti pemain'}
             </span>
           </div>
         </button>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {isKids && (
             <div
               aria-label={`${profile.coins || 0} koin`}
-              className="min-h-[48px] inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-chip border-2 border-daun"
+              className="min-h-[48px] inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-chip border-2 border-daun"
             >
-              <Coins className="w-4 h-4 text-emas" />
+              <Coins className="w-4 h-4 text-emas shrink-0" />
               <span className="font-bold text-sm text-tinta">{profile.coins || 0}</span>
             </div>
           )}

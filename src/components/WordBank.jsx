@@ -19,10 +19,10 @@ export default function WordBank({
   return (
     <section
       aria-label="Pilihan kata"
-      className="bg-white border-t-2 border-daun rounded-t-page px-4 sm:px-6 pt-3 pb-4 shrink-0"
+      className="bg-white border-t-2 border-daun rounded-t-page px-3.5 sm:px-6 pt-2.5 pb-3 shrink-0"
     >
       {/* Label + Tombol Bantuan */}
-      <div className="flex items-center justify-between gap-2 mb-3">
+      <div className="flex items-center justify-between gap-2 mb-2">
         <span className="text-base font-bold text-tinta">
           Pilih kata berikutnya
         </span>
@@ -32,7 +32,7 @@ export default function WordBank({
           disabled={disabled || hintsLeft <= 0}
           onClick={(e) => onUseHint(e.currentTarget)}
           title="Bantuan (tombol H)"
-          className={`btn-3d inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-card border-2 border-b-[4px] text-sm font-bold transition ${
+          className={`btn-3d inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[48px] px-3.5 rounded-card border-2 border-b-[4px] text-sm font-bold transition ${
             hintsLeft > 0 && !disabled
               ? 'bg-bantuan text-white border-bantuan hover:opacity-95'
               : 'bg-daun/40 border-daun text-tinta/45 cursor-not-allowed'
@@ -48,8 +48,8 @@ export default function WordBank({
         ref={gridRef}
         className={
           isKids
-            ? 'grid grid-cols-2 gap-3'
-            : 'grid grid-cols-2 sm:grid-cols-3 gap-2.5'
+            ? 'grid grid-cols-2 gap-2.5'
+            : 'grid grid-cols-2 sm:grid-cols-3 gap-2'
         }
       >
         {choices.map((choice, idx) => {

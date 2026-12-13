@@ -1,7 +1,8 @@
 {
+  "id": "./",
   "name": "Qur'an Play",
   "short_name": "Qur'an Play",
-  "description": "Game edukasi menghafal Al-Qur'an Juz 1–30 interaktif bergaya kasual.",
+  "description": "Latihan menghafal dan murajaah Al-Qur'an Juz 1 hingga Juz 30.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,16 +12,28 @@
   "lang": "id",
   "icons": [
     {
-      "src": "./icon-192.svg",
+      "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "./icon-512.svg",
+      "src": "./icon-512.png",
       "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-192.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

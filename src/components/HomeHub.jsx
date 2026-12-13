@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BookOpenCheck,
   ChevronRight,
@@ -6,7 +6,9 @@ import {
   Play,
   Presentation,
   RotateCw,
+  Smartphone,
   Swords,
+  X,
 } from 'lucide-react';
 import AppShell from './AppShell.jsx';
 import PlayerHeader from './PlayerHeader.jsx';
@@ -30,8 +32,13 @@ export default function HomeHub({
   onEditProfile,
   onToggleSfx,
   onOpenSettings,
+  canInstallPwa = false,
+  isStandalone = false,
+  onInstallPwa,
 }) {
   const audienceMode = profile?.audienceMode === 'dewasa' ? 'dewasa' : 'anak';
+  const [installDismissed, setInstallDismissed] = useState(false);
+  const [showManualInstallTip, setShowManualInstallTip] = useState(false);
 
   const stats = useMemo(() => {
     const stageCount = Object.values(profile.stageProgress || {}).filter(
@@ -73,55 +80,57 @@ export default function HomeHub({
       <div className="flex-1 flex flex-col pb-12">
         <PlayerHeader
           profile={profile}
-          subtitle={`${stats.totalStars} bintang terkumpul`}
+          subtitle={`${stats.totalStars} bintang`}
           onEditProfile={onEditProfile}
           onToggleSfx={onToggleSfx}
           onOpenSettings={onOpenSettings}
         />
 
-        <main className="px-4 pt-5 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-5">
+        <main className="px-3.5 sm:px-4 pt-4 flex-1 flex flex-col max-w-2xl w-full mx-auto space-y-4">
           {/* Hero Mushaf Nusantara */}
-          <section className="bg-sampul text-white rounded-page border-2 border-emas p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between gap-3 border-b border-emas/50 pb-3">
-              <span className="text-sm font-semibold bg-sampul-gelap text-white px-3 py-1 rounded-chip border border-emas/60">
+          <section className="bg-sampul text-white rounded-page border-2 border-emas p-4 sm:p-6 space-y-3.5">
+            <div className="flex items-center justify-between gap-2 border-b border-emas/50 pb-2.5">
+              <span className="text-sm font-semibold bg-sampul-gelap text-white px-3 py-1 rounded-chip border border-emas/60 whitespace-nowrap">
                 Juz 1 hingga 30
               </span>
               <span
                 dir="rtl"
                 lang="ar"
-                className="font-quran text-2xl sm:text-3xl leading-none text-white"
+                className="font-quran text-2xl sm:text-3xl leading-normal text-white shrink-0"
               >
                 ٱلْقُرْآنُ ٱلْكَرِيمُ
               </span>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3.5">
               {audienceMode === 'anak' && (
                 <div className="bg-halaman rounded-card p-1.5 border-2 border-emas shrink-0">
                   <AvatarBot
                     colorId={profile.botColor}
                     hatId={profile.botHat}
-                    size="md"
+                    size="sm"
                     mood="happy"
                     animate={false}
                   />
                 </div>
               )}
-              <div className="min-w-0 flex-1 space-y-1">
-                <h1 className="text-xl sm:text-2xl font-bold text-white truncate">
-                  {audienceMode === 'anak'
-                    ? `Assalamu'alaikum, ${profile.name || 'Sahabat'}!`
-                    : `Assalamu'alaikum, ${profile.name || 'Sahabat'}`}
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <span className="block text-sm font-medium text-white/90">
+                  Assalamu&apos;alaikum,
+                </span>
+                <h1 className="text-xl sm:text-2xl font-bold text-white break-words leading-snug">
+                  {profile.name || 'Sahabat'}
+                  {audienceMode === 'anak' ? '!' : ''}
                 </h1>
-                <p className="text-sm text-white/90">
+                <p className="text-sm text-white/90 leading-snug">
                   {audienceMode === 'anak'
-                    ? 'Ayo lanjutkan permainan hafalan Al-Qur\u2019an hari ini.'
-                    : 'Latihan hafalan dan murajaah Al-Qur\u2019an secara tenang dan terstruktur.'}
+                    ? 'Ayo lanjutkan hafalan Al-Qur\u2019an hari ini.'
+                    : 'Latihan hafalan dan murajaah Al-Qur\u2019an secara tenang.'}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <span className="bg-sampul-gelap text-white text-sm font-semibold px-3 py-1 rounded-chip">
                 {stats.stageCount} bagian selesai
               </span>
@@ -136,6 +145,60 @@ export default function HomeHub({
             </div>
           </section>
 
+          {/* Tawaran Pasang Aplikasi Android / PWA */}
+          {!isStandalone && !installDismissed && (
+            <section className="bg-white rounded-page border border-bantuan/45 p-3.5 sm:p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-card bg-bantuan text-white flex items-center justify-center shrink-0">
+                    <Smartphone className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-base font-bold text-tinta leading-snug">
+                      Pasang Qur&apos;an Play di HP
+                    </span>
+                    <span className="block text-sm text-tinta/75 leading-snug">
+                      Akses lebih cepat dari layar utama dan tetap nyaman tanpa browser.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      audioManager.playClick();
+                      if (canInstallPwa && onInstallPwa) {
+                        const accepted = await onInstallPwa();
+                        if (!accepted) setShowManualInstallTip(true);
+                      } else {
+                        setShowManualInstallTip((prev) => !prev);
+                      }
+                    }}
+                    className="min-h-[44px] px-3.5 rounded-card bg-bantuan hover:opacity-95 text-white text-sm font-semibold transition"
+                  >
+                    Pasang
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInstallDismissed(true)}
+                    aria-label="Tutup tawaran pasang aplikasi"
+                    className="w-11 h-11 rounded-card bg-halaman border border-daun text-tinta/70 hover:text-tinta flex items-center justify-center"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {showManualInstallTip && (
+                <p className="text-sm text-tinta bg-halaman border border-daun rounded-card px-3 py-2">
+                  Ketuk menu browser (ikon titik tiga di pojok kanan atas Chrome/Android), lalu pilih{' '}
+                  <strong>Tambahkan ke layar utama</strong> atau <strong>Instal aplikasi</strong>.
+                </p>
+              )}
+            </section>
+          )}
+
           {/* Kartu Lanjutkan Terakhir */}
           {resumeTarget && (
             <button
@@ -148,22 +211,22 @@ export default function HomeHub({
                   onSelectMode('juzList');
                 }
               }}
-              className="w-full min-h-[68px] text-left bg-daun/90 hover:bg-daun border-2 border-sampul rounded-page p-4 flex items-center justify-between gap-3 transition"
+              className="w-full min-h-[68px] text-left bg-daun/90 hover:bg-daun border-2 border-sampul rounded-page p-3.5 sm:p-4 flex items-center justify-between gap-3 transition"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-12 h-12 rounded-card bg-sampul text-white flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-card bg-sampul text-white flex items-center justify-center shrink-0">
                   <Play className="w-5 h-5 fill-white" />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-sampul-gelap">
                     Lanjutkan hafalan
                   </span>
-                  <span className="block text-base font-bold text-tinta truncate">
-                    {resumeTarget.label}
+                  <span className="block text-base font-bold text-tinta leading-snug">
+                    Juz {resumeTarget.juz}, {resumeTarget.surahName} (Bagian {resumeTarget.stageNumber})
                   </span>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 min-h-[44px] px-4 rounded-card bg-sampul text-white text-sm font-semibold shrink-0">
+              <span className="inline-flex items-center gap-1 min-h-[44px] px-3.5 rounded-card bg-sampul text-white text-sm font-semibold shrink-0">
                 <span>Lanjut</span>
                 <ChevronRight className="w-4 h-4" />
               </span>
@@ -171,7 +234,7 @@ export default function HomeHub({
           )}
 
           {/* Menu Utama */}
-          <section className="space-y-3.5">
+          <section className="space-y-3">
             <h2 className="text-base font-bold text-tinta px-1">
               Menu utama
             </h2>
@@ -183,7 +246,7 @@ export default function HomeHub({
                 audioManager.playClick();
                 onSelectMode('juzList');
               }}
-              className="w-full text-left bg-white hover:bg-halaman rounded-page p-5 border border-daun border-l-4 border-l-sampul space-y-3 transition"
+              className="w-full text-left bg-white hover:bg-halaman rounded-page p-4 sm:p-5 border border-daun border-l-4 border-l-sampul space-y-3 transition"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -233,7 +296,7 @@ export default function HomeHub({
                   audioManager.playClick();
                   onSelectMode('sambungAyat');
                 }}
-                className="w-full min-h-[140px] text-left bg-white hover:bg-halaman rounded-page p-4 border border-daun border-t-4 border-t-bantuan flex flex-col justify-between gap-3 transition"
+                className="w-full min-h-[132px] text-left bg-white hover:bg-halaman rounded-page p-4 border border-daun border-t-4 border-t-bantuan flex flex-col justify-between gap-3 transition"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -267,7 +330,7 @@ export default function HomeHub({
                   audioManager.playClick();
                   onSelectMode('murajaah');
                 }}
-                className="w-full min-h-[140px] text-left bg-white hover:bg-halaman rounded-page p-4 border border-daun border-t-4 border-t-emas flex flex-col justify-between gap-3 transition"
+                className="w-full min-h-[132px] text-left bg-white hover:bg-halaman rounded-page p-4 border border-daun border-t-4 border-t-emas flex flex-col justify-between gap-3 transition"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">

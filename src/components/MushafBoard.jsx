@@ -70,20 +70,20 @@ export default function MushafBoard({
   let runningIndex = 0;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 px-3 sm:px-5 pt-2 pb-2">
-      {/* Toolbar di atas mushaf */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="text-sm font-semibold text-tinta bg-daun px-3 py-1 rounded-chip">
-            Halaman {stage.pageNumber}
+    <div className="flex-1 flex flex-col min-h-0 px-3 sm:px-5 pt-1.5 pb-1.5">
+      {/* Toolbar ringkas satu baris di atas mushaf */}
+      <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-sm font-semibold text-tinta bg-daun px-2.5 py-1 rounded-chip whitespace-nowrap">
+            Hal. {stage.pageNumber}
           </span>
-          <span className="text-sm font-semibold text-tinta bg-daun px-3 py-1 rounded-chip">
+          <span className="hidden min-[400px]:inline-flex text-sm font-semibold text-tinta bg-daun px-2.5 py-1 rounded-chip whitespace-nowrap">
             Ayat {stage.startVerse}–{stage.endVerse}
           </span>
           {recitingVerseNumber !== null && (
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-sampul-gelap bg-daun border border-sampul px-3 py-1 rounded-chip">
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-sampul-gelap bg-daun border border-sampul px-2.5 py-1 rounded-chip whitespace-nowrap">
               <Volume2 className="w-4 h-4 shrink-0" />
-              <span>Memutar ayat {recitingVerseNumber}</span>
+              <span>{recitingVerseNumber}</span>
             </span>
           )}
         </div>
@@ -92,21 +92,23 @@ export default function MushafBoard({
           type="button"
           role="switch"
           aria-checked={ghostText}
+          aria-label="Tampilkan petunjuk teks"
           onClick={() => {
             audioManager.playClick();
             onToggleGhostText();
           }}
-          className="inline-flex items-center gap-2.5 min-h-[48px] px-3 py-1.5 rounded-card bg-white border border-daun text-sm font-medium text-tinta hover:bg-daun/35 transition"
+          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[48px] px-2.5 sm:px-3 py-1 rounded-card bg-white border border-daun text-sm font-medium text-tinta hover:bg-daun/35 shrink-0 transition"
         >
-          <span>Tampilkan petunjuk teks</span>
+          <span className="sm:hidden">Petunjuk</span>
+          <span className="hidden sm:inline">Tampilkan petunjuk teks</span>
           <span
             aria-hidden="true"
-            className={`relative inline-flex items-center w-11 h-6 rounded-chip transition-colors ${
+            className={`relative inline-flex items-center w-10 h-5 rounded-chip transition-colors ${
               ghostText ? 'bg-sampul' : 'bg-daun'
             }`}
           >
             <span
-              className={`w-5 h-5 rounded-chip bg-white border border-tinta/15 transition-transform ${
+              className={`w-4 h-4 rounded-chip bg-white border border-tinta/15 transition-transform ${
                 ghostText ? 'translate-x-5' : 'translate-x-0.5'
               }`}
             />
@@ -115,22 +117,22 @@ export default function MushafBoard({
       </div>
 
       {/* Halaman Mushaf (bingkai ganda sampul + emas di atas halaman gading) */}
-      <div className="flex-1 min-h-0 overflow-y-auto rounded-page border-2 border-sampul bg-halaman p-2 sm:p-2.5">
-        <div className="mushaf-paper min-h-full rounded-card border-2 border-emas p-3.5 sm:p-5 md:p-6">
+      <div className="flex-1 min-h-0 overflow-y-auto rounded-page border-2 border-sampul bg-halaman p-1.5 sm:p-2.5">
+        <div className="mushaf-paper min-h-full rounded-card border-2 border-emas p-3 sm:p-5 md:p-6">
           {/* Banner Hijau Nama Surat */}
-          <div className="rounded-card bg-sampul text-white px-4 py-3 mb-4 border border-emas flex items-center justify-between gap-3">
+          <div className="rounded-card bg-sampul text-white px-3.5 py-2 sm:py-2.5 mb-3 border border-emas flex items-center justify-between gap-3">
             <div className="text-left min-w-0">
               <span className="block text-sm font-medium text-white/90">
                 Surat ke-{surah.id}
               </span>
-              <span className="font-bold text-lg text-white truncate block">
+              <span className="font-bold text-base sm:text-lg text-white truncate block">
                 {surah.nameSimple}
               </span>
             </div>
             <span
               dir="rtl"
               lang="ar"
-              className="font-quran text-2xl leading-none text-white shrink-0"
+              className="font-quran text-xl sm:text-2xl leading-normal text-white shrink-0"
             >
               سُورَةُ {surah.nameArabic}
             </span>
@@ -238,19 +240,24 @@ export default function MushafBoard({
                       type="button"
                       dir="ltr"
                       lang="id"
+                      aria-label={
+                        isReciting
+                          ? `Hentikan suara ayat ${verse.verseNumber}`
+                          : `Dengarkan ayat ${verse.verseNumber}`
+                      }
+                      title={
+                        isReciting
+                          ? `Hentikan ayat ${verse.verseNumber}`
+                          : `Dengarkan ayat ${verse.verseNumber}`
+                      }
                       onClick={() => onListenAyah(verse.verseNumber)}
-                      className={`inline-flex items-center gap-1.5 min-h-[48px] px-3 rounded-chip border text-sm font-semibold transition ${
+                      className={`inline-flex items-center justify-center w-11 h-11 rounded-chip border transition shrink-0 ${
                         isReciting
                           ? 'bg-sampul text-white border-sampul'
-                          : 'bg-white text-sampul-gelap border-daun hover:bg-daun/50'
+                          : 'bg-white text-sampul border-daun hover:bg-daun/50'
                       }`}
                     >
-                      <Volume2 className="w-4 h-4 shrink-0" />
-                      <span>
-                        {isReciting
-                          ? `Menghentikan ayat ${verse.verseNumber}`
-                          : `Dengarkan ayat ${verse.verseNumber}`}
-                      </span>
+                      <Volume2 className="w-5 h-5" />
                     </button>
                   )}
                 </React.Fragment>

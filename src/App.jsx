@@ -49,10 +49,51 @@ export default function App() {
   const [selectedJuz, setSelectedJuz] = useState(30);
   const [activeSegment, setActiveSegment] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator?.standalone === true
+    );
+  });
 
   useEffect(() => {
     StorageService.migrateOldSurahCacheToIndexedDB(VerseCache).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const handleAppInstalled = () => {
+      setInstallPrompt(null);
+      setIsStandalone(true);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = useCallback(async () => {
+    if (!installPrompt) return false;
+    installPrompt.prompt();
+    try {
+      const choice = await installPrompt.userChoice;
+      if (choice?.outcome === 'accepted') {
+        setInstallPrompt(null);
+        return true;
+      }
+    } catch {
+      // Abaikan error dialog instalasi
+    }
+    return false;
+  }, [installPrompt]);
 
   useEffect(() => {
     audioManager.setEnabled(profile.sfxEnabled);
@@ -442,6 +483,9 @@ export default function App() {
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
         onOpenSettings={openSettings}
+        canInstallPwa={Boolean(installPrompt)}
+        isStandalone={isStandalone}
+        onInstallPwa={handleInstallPwa}
       />
     );
   }
