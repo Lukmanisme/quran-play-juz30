@@ -15,9 +15,7 @@ export const BOT_HATS = [
   { id: 'none', label: 'Tanpa Topi' },
   { id: 'peci_putih', label: 'Peci Putih' },
   { id: 'kopyah_hitam', label: 'Kopyah Hitam' },
-  { id: 'topi_kasual', label: 'Topi Kasual' },
-  { id: 'topi_koboi', label: 'Topi Koboi' },
-  { id: 'bucket_hat', label: 'Bucket Hat' },
+  { id: 'topi_polos', label: 'Topi Polos' },
 ];
 
 const SIZE_MAP = {
@@ -76,77 +74,30 @@ function renderHat(hatId) {
           />
         </g>
       );
+    case 'topi_polos':
     case 'topi_kasual':
       return (
         <g>
-          {/* Mahkota topi baseball */}
+          {/* Mahkota topi polos */}
           <path
             d="M36 58 C36 36 92 36 92 58 Z"
-            fill="#2563eb"
-            stroke="#1e293b"
+            fill="#0F5C4A"
+            stroke="#1C2A30"
             strokeWidth="3.5"
             strokeLinejoin="round"
           />
           <path
             d="M64 39 L64 56"
-            stroke="#93c5fd"
+            stroke="#D3EBDF"
             strokeWidth="2.5"
             strokeLinecap="round"
           />
-          {/* Lidah topi (visor) ke kanan */}
+          {/* Lidah topi */}
           <path
             d="M35 58 Q68 54 106 60 Q108 65 92 65 Q62 63 35 58 Z"
-            fill="#1d4ed8"
-            stroke="#1e293b"
+            fill="#0A3F33"
+            stroke="#1C2A30"
             strokeWidth="3.2"
-            strokeLinejoin="round"
-          />
-          <circle cx="64" cy="39" r="3" fill="#fbbf24" stroke="#1e293b" strokeWidth="2" />
-        </g>
-      );
-    case 'topi_koboi':
-      return (
-        <g>
-          {/* Crown */}
-          <path
-            d="M43 56 L48 36 Q56 41 64 37 Q72 41 80 36 L85 56 Z"
-            fill="#b45309"
-            stroke="#1e293b"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-          {/* Pita kulit */}
-          <path d="M44 52 L84 52" stroke="#fef3c7" strokeWidth="4" />
-          {/* Brim lebar melengkung */}
-          <path
-            d="M22 52 Q64 65 106 52 Q98 63 64 64 Q30 63 22 52 Z"
-            fill="#d97706"
-            stroke="#1e293b"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-        </g>
-      );
-    case 'bucket_hat':
-      return (
-        <g>
-          <path
-            d="M41 55 L46 37 Q64 33 82 37 L87 55 Z"
-            fill="#10b981"
-            stroke="#1e293b"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M42 52 L86 52"
-            stroke="#fef08a"
-            strokeWidth="3.5"
-          />
-          <path
-            d="M28 63 L41 54 L87 54 L100 63 Q64 68 28 63 Z"
-            fill="#059669"
-            stroke="#1e293b"
-            strokeWidth="3.5"
             strokeLinejoin="round"
           />
         </g>
@@ -169,9 +120,7 @@ export default function AvatarBot({
 
   return (
     <div
-      className={`inline-flex items-center justify-center select-none ${sizeClass} ${
-        animate ? 'animate-bot-float' : ''
-      } ${className}`}
+      className={`inline-flex items-center justify-center select-none ${sizeClass} ${className}`}
     >
       <svg viewBox="0 0 128 128" className="w-full h-full overflow-visible drop-shadow-md">
         <defs>
@@ -260,7 +209,7 @@ export default function AvatarBot({
             <path d="M84 76 L75 81 L84 83" fill="none" stroke={color.eye} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
           </g>
         ) : (
-          <g className="animate-bot-blink">
+          <g>
             {/* Glow belakang mata */}
             <circle cx="49" cy="78" r="11" fill={`url(#eyeGlow-${color.id})`} opacity="0.55" />
             <circle cx="79" cy="78" r="11" fill={`url(#eyeGlow-${color.id})`} opacity="0.55" />

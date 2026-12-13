@@ -33,6 +33,14 @@ function getInitialHomeScreen() {
   return 'hub';
 }
 
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export default function App() {
   const [profile, setProfile] = useState(() => StorageService.loadProfile());
   const [screen, setScreen] = useState(() =>
@@ -60,6 +68,23 @@ export default function App() {
       ...prev,
       ...patch,
     }));
+  }, []);
+
+  const handleRecordMurajaahAyahs = useCallback((ayahCount) => {
+    const added = Math.max(0, Number(ayahCount) || 0);
+    if (!added) return;
+    const today = getTodayIsoDate();
+    setProfile((prev) => {
+      const prevCount =
+        prev.murajaahToday?.date === today ? Number(prev.murajaahToday?.count) || 0 : 0;
+      return {
+        ...prev,
+        murajaahToday: {
+          date: today,
+          count: prevCount + added,
+        },
+      };
+    });
   }, []);
 
   const orderedSegments = useMemo(() => {
@@ -280,8 +305,12 @@ export default function App() {
     }
   };
 
+  const openSettings = () => setShowSettings(true);
+
+  let content = null;
+
   if (screen === 'login') {
-    return (
+    content = (
       <LoginProfile
         key={profile.id || 'login'}
         profile={profile}
@@ -292,33 +321,30 @@ export default function App() {
         onToggleSfx={handleToggleSfx}
       />
     );
-  }
-
-  if (screen === 'play' && activeSegment) {
-    return (
+  } else if (screen === 'play' && activeSegment) {
+    content = (
       <Gameplay
         key={`${activeSegment.juz}:${activeSegment.surahId}:${activeSegment.fromVerse}-${activeSegment.toVerse}`}
         profile={profile}
         segment={activeSegment}
         hasNextSegment={Boolean(nextSegment)}
         nextJuz={nextJuz}
-        onToggleSfx={handleToggleSfx}
+        onOpenSettings={openSettings}
         onExit={() => {
           setScreen('surahList');
           setActiveSegment(null);
         }}
         onRegisterSegmentStages={handleRegisterSegmentStages}
         onCompleteStage={handleCompleteStage}
+        onRecordMurajaahAyahs={handleRecordMurajaahAyahs}
         onNextSegment={() => {
           if (nextSegment) setActiveSegment(nextSegment);
         }}
         onNextJuz={handleNextJuz}
       />
     );
-  }
-
-  if (screen === 'surahList') {
-    return (
+  } else if (screen === 'surahList') {
+    content = (
       <SurahList
         juz={selectedJuz}
         profile={profile}
@@ -330,77 +356,76 @@ export default function App() {
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
         onToggleSortOrder={handleToggleSortOrder}
-        onResetProgress={handleResetProgress}
+        onOpenSettings={openSettings}
       />
     );
-  }
-
-  if (screen === 'juzList') {
-    return (
+  } else if (screen === 'juzList') {
+    content = (
       <JuzList
         profile={profile}
         onSelectJuz={(juzNum) => {
           setSelectedJuz(juzNum);
           setScreen('surahList');
         }}
+        onContinueSegment={(segment) => {
+          setSelectedJuz(segment.juz);
+          setActiveSegment(segment);
+          setScreen('play');
+        }}
         onBackToHub={() => setScreen('hub')}
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
         onToggleSortOrder={handleToggleSortOrder}
-        onResetProgress={handleResetProgress}
+        onOpenSettings={openSettings}
       />
     );
-  }
-
-  if (screen === 'sambungAyat') {
-    return (
+  } else if (screen === 'sambungAyat') {
+    content = (
       <SambungAyatGame
         profile={profile}
         onBack={() => setScreen('hub')}
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
+        onOpenSettings={openSettings}
         onRecordAnswer={handleRecordSambungAnswer}
         onCompleteSession={handleCompleteSambungSession}
+        onRecordMurajaahAyahs={handleRecordMurajaahAyahs}
       />
     );
-  }
-
-  if (screen === 'murajaah') {
-    return (
+  } else if (screen === 'murajaah') {
+    content = (
       <MurajaahGame
         profile={profile}
         onBack={() => setScreen('hub')}
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
+        onOpenSettings={openSettings}
         onCompleteMurajaah={handleCompleteMurajaah}
+        onRecordMurajaahAyahs={handleRecordMurajaahAyahs}
       />
     );
-  }
-
-  if (screen === 'kelas') {
-    return (
+  } else if (screen === 'kelas') {
+    content = (
       <KelasMode
         profile={profile}
         onBack={() => setScreen('hub')}
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
+        onOpenSettings={openSettings}
       />
     );
-  }
-
-  if (screen === 'duel') {
-    return (
+  } else if (screen === 'duel') {
+    content = (
       <DuelGame
         profile={profile}
         onBack={() => setScreen('hub')}
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
+        onOpenSettings={openSettings}
       />
     );
-  }
-
-  return (
-    <>
+  } else {
+    content = (
       <HomeHub
         profile={profile}
         onSelectMode={(target) => {
@@ -411,9 +436,14 @@ export default function App() {
         }}
         onEditProfile={() => setScreen('login')}
         onToggleSfx={handleToggleSfx}
-        onOpenSettings={() => setShowSettings(true)}
-        onResetProgress={handleResetProgress}
+        onOpenSettings={openSettings}
       />
+    );
+  }
+
+  return (
+    <>
+      {content}
       {showSettings && (
         <SettingsModal
           profile={profile}

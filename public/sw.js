@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quran-play-v5';
+const CACHE_NAME = 'quran-play-v6';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.svg', './icon-512.svg'];
 
 self.addEventListener('install', (event) => {

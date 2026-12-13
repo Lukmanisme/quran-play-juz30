@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   Star,
   Coins,
@@ -6,20 +6,19 @@ import {
   RotateCcw,
   LayoutGrid,
   AlertTriangle,
-  HeartCrack,
   Trophy,
+  BookOpenCheck,
 } from 'lucide-react';
 import AvatarBot from './AvatarBot.jsx';
 import audioManager from '../services/AudioManager.js';
 
-const CONFETTI_COLORS = [
-  '#facc15',
-  '#4ade80',
-  '#38bdf8',
-  '#f472b6',
-  '#fb923c',
-  '#a855f7',
-];
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export function LevelCompleteModal({
   profile,
@@ -39,108 +38,111 @@ export function LevelCompleteModal({
   onReplay,
   onBackToList,
 }) {
-  const confettiPieces = useMemo(
-    () =>
-      Array.from({ length: 28 }, (_, i) => ({
-        id: i,
-        left: `${(i * 3.7) % 100}%`,
-        delay: `${(i % 7) * 0.22}s`,
-        duration: `${1.9 + (i % 4) * 0.35}s`,
-        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-        size: i % 2 === 0 ? 'w-2.5 h-2.5 rounded-sm' : 'w-2 h-3.5 rounded-full',
-      })),
-    []
-  );
+  const isKids = profile?.audienceMode !== 'dewasa';
+  const today = getTodayIsoDate();
+  const murajaahTodayCount =
+    profile?.murajaahToday?.date === today
+      ? Number(profile.murajaahToday?.count) || 0
+      : 0;
 
   const isFinalStage = !hasNextStage;
   const badgeText = !isFinalStage
-    ? 'STAGE SELESAI!'
+    ? 'Bagian selesai'
     : isPartialSegment
-    ? 'BAGIAN SELESAI!'
-    : 'SURAT SELESAI!';
+    ? 'Rentang selesai'
+    : 'Surat selesai';
 
   const subtitleText = !isFinalStage && stageInfo
-    ? `Stage ${stageInfo.stageNumber}/${stageInfo.totalStages} • ${surah.nameSimple} (Ayat ${stageInfo.startVerse}–${stageInfo.endVerse})`
+    ? `${surah.nameSimple}, Bagian ${stageInfo.stageNumber} dari ${stageInfo.totalStages} (Ayat ${stageInfo.startVerse}–${stageInfo.endVerse})`
     : isPartialSegment && segmentRange
-    ? `${surah.nameSimple} Ayat ${segmentRange.fromVerse}–${segmentRange.toVerse} tuntas disusun`
-    : `Surat ${surah.nameSimple} (${surah.nameArabic}) tuntas disusun`;
+    ? `${surah.nameSimple}, Ayat ${segmentRange.fromVerse}–${segmentRange.toVerse} selesai disusun`
+    : `Surat ${surah.nameSimple} selesai disusun`;
+
+  const nextStageLabel = stageInfo
+    ? `Lanjut ke bagian ${stageInfo.stageNumber + 1}`
+    : 'Lanjut';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-hidden">
-      {/* Confetti Layer */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {confettiPieces.map((piece) => (
-          <span
-            key={piece.id}
-            style={{
-              left: piece.left,
-              backgroundColor: piece.color,
-              animationDelay: piece.delay,
-              animationDuration: piece.duration,
-            }}
-            className={`absolute -top-4 ${piece.size} animate-confetti`}
-          />
-        ))}
-      </div>
-
-      {/* Modal Card */}
-      <div className="relative w-full max-w-[380px] bg-white rounded-3xl border-2 border-emerald-300 border-b-[8px] shadow-2xl p-5 text-center animate-pop-in">
-        <div className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-800 text-xs font-black px-3 py-1 rounded-full border border-amber-300 mb-2">
-          <Trophy className="w-3.5 h-3.5 text-amber-500" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-tinta/60 p-4 overflow-y-auto">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="level-complete-title"
+        className={`relative w-full max-w-[400px] bg-white rounded-page border-2 border-sampul p-6 text-center space-y-4 ${
+          isKids ? 'animate-celebrate-once' : 'animate-pop-in'
+        }`}
+      >
+        <div className="inline-flex items-center gap-2 bg-daun text-sampul-gelap text-sm font-semibold px-3.5 py-1.5 rounded-chip">
+          <Trophy className="w-4 h-4 text-emas" />
           <span>{badgeText}</span>
         </div>
 
-        <div className="flex justify-center my-1">
-          <AvatarBot
-            colorId={profile.botColor}
-            hatId={profile.botHat}
-            size="lg"
-            mood="celebrate"
-          />
+        {isKids && (
+          <div className="flex justify-center">
+            <AvatarBot
+              colorId={profile.botColor}
+              hatId={profile.botHat}
+              size="lg"
+              mood="celebrate"
+              animate={false}
+            />
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <h2 id="level-complete-title" className="text-2xl font-bold text-tinta">
+            {isKids
+              ? `Bagus sekali, ${profile.name || 'Sahabat'}!`
+              : `Bagian selesai, ${profile.name || 'Sahabat'}`}
+          </h2>
+          <p className="text-sm text-tinta/75">{subtitleText}</p>
         </div>
 
-        <h2 className="text-2xl font-black text-slate-800 mt-1">
-          Hebat, {profile.name || 'Sahabat'}!
-        </h2>
-        <p className="text-xs font-bold text-slate-500 mt-0.5">{subtitleText}</p>
-
-        {/* Stars */}
-        <div className="flex items-center justify-center gap-2 my-4">
+        {/* Bintang */}
+        <div className="flex items-center justify-center gap-2.5 py-1" aria-label={`${stars} bintang`}>
           {[1, 2, 3].map((idx) => {
             const active = idx <= stars;
             return (
               <Star
                 key={idx}
-                className={`w-11 h-11 transition-transform ${
+                className={`w-11 h-11 ${
                   active
-                    ? 'text-amber-400 fill-amber-400 drop-shadow scale-110'
-                    : 'text-slate-200 fill-slate-200'
+                    ? 'text-emas fill-emas'
+                    : 'text-daun fill-daun/35'
                 }`}
               />
             );
           })}
         </div>
 
-        {/* Score & Bonus Coins */}
-        <div className="grid grid-cols-2 gap-2.5 mb-5">
-          <div className="bg-sky-50 border-2 border-sky-200 rounded-2xl p-2.5">
-            <span className="block text-[11px] font-extrabold text-sky-700 uppercase">
-              Skor Stage
-            </span>
-            <span className="text-xl font-black text-slate-800">{score}</span>
+        {/* Ringkasan */}
+        {isKids ? (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-halaman border border-daun rounded-card p-3">
+              <span className="block text-sm font-medium text-tinta/75">
+                Skor bagian
+              </span>
+              <span className="text-xl font-bold text-tinta">{score}</span>
+            </div>
+            <div className="bg-halaman border border-emas rounded-card p-3">
+              <span className="block text-sm font-medium text-tinta/75">
+                Tambahan koin
+              </span>
+              <span className="inline-flex items-center justify-center gap-1.5 text-xl font-bold text-tinta">
+                <Coins className="w-5 h-5 text-emas" />
+                <span>+{earnedCoins}</span>
+              </span>
+            </div>
           </div>
-          <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-2.5">
-            <span className="block text-[11px] font-extrabold text-amber-700 uppercase">
-              Bonus Koin
-            </span>
-            <span className="inline-flex items-center justify-center gap-1 text-xl font-black text-amber-700">
-              <Coins className="w-5 h-5 text-amber-500" />+{earnedCoins}
-            </span>
+        ) : (
+          <div className="bg-halaman border border-daun rounded-card p-3.5 flex items-center justify-center gap-2 text-sm font-semibold text-sampul-gelap">
+            <BookOpenCheck className="w-5 h-5 text-sampul shrink-0" />
+            <span>{murajaahTodayCount} ayat murajaah hari ini</span>
           </div>
-        </div>
+        )}
 
-        {/* Actions */}
-        <div className="space-y-2.5">
+        {/* Aksi */}
+        <div className="space-y-2.5 pt-1">
           {hasNextStage ? (
             <button
               type="button"
@@ -148,10 +150,10 @@ export function LevelCompleteModal({
                 audioManager.playClick();
                 onNextStage?.();
               }}
-              className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-1.5 shadow-md"
+              className="w-full min-h-[48px] py-3 px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base flex items-center justify-center gap-1.5 transition"
             >
-              <span>Lanjut</span>
-              <ChevronRight className="w-5 h-5" strokeWidth={3} />
+              <span>{nextStageLabel}</span>
+              <ChevronRight className="w-5 h-5" />
             </button>
           ) : hasNextSurah ? (
             <button
@@ -160,10 +162,10 @@ export function LevelCompleteModal({
                 audioManager.playClick();
                 onNextSurah?.();
               }}
-              className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-1.5 shadow-md"
+              className="w-full min-h-[48px] py-3 px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base flex items-center justify-center gap-1.5 transition"
             >
-              <span>Surat Berikutnya</span>
-              <ChevronRight className="w-5 h-5" strokeWidth={3} />
+              <span>Surat berikutnya</span>
+              <ChevronRight className="w-5 h-5" />
             </button>
           ) : nextJuz ? (
             <button
@@ -172,10 +174,10 @@ export function LevelCompleteModal({
                 audioManager.playClick();
                 onNextJuz?.();
               }}
-              className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-1.5 shadow-md"
+              className="w-full min-h-[48px] py-3 px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base flex items-center justify-center gap-1.5 transition"
             >
               <span>Lanjut Juz {nextJuz}</span>
-              <ChevronRight className="w-5 h-5" strokeWidth={3} />
+              <ChevronRight className="w-5 h-5" />
             </button>
           ) : null}
 
@@ -186,7 +188,7 @@ export function LevelCompleteModal({
                 audioManager.playClick();
                 onReplay();
               }}
-              className="btn-3d py-2.5 px-3 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-extrabold text-sm border-2 border-sky-300 border-b-4 flex items-center justify-center gap-1.5"
+              className="min-h-[48px] py-2.5 px-3 rounded-card bg-halaman hover:bg-daun/50 text-tinta font-semibold text-sm border border-daun flex items-center justify-center gap-1.5 transition"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Ulangi</span>
@@ -198,10 +200,10 @@ export function LevelCompleteModal({
                 audioManager.playClick();
                 onBackToList();
               }}
-              className="btn-3d py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-2 border-slate-300 border-b-4 flex items-center justify-center gap-1.5"
+              className="min-h-[48px] py-2.5 px-3 rounded-card bg-white hover:bg-halaman text-tinta font-semibold text-sm border border-daun flex items-center justify-center gap-1.5 transition"
             >
               <LayoutGrid className="w-4 h-4" />
-              <span>Kembali</span>
+              <span>Daftar surat</span>
             </button>
           </div>
         </div>
@@ -211,47 +213,51 @@ export function LevelCompleteModal({
 }
 
 export function GameOverModal({ profile, surah, stageInfo = null, onReplay, onBackToList }) {
+  const isKids = profile?.audienceMode !== 'dewasa';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-[360px] bg-white rounded-3xl border-2 border-rose-300 border-b-[8px] shadow-2xl p-5 text-center animate-pop-in">
-        <div className="inline-flex items-center gap-1.5 bg-rose-100 text-rose-700 text-xs font-black px-3 py-1 rounded-full border border-rose-200 mb-2">
-          <HeartCrack className="w-4 h-4" />
-          <span>NYAWA HABIS!</span>
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-tinta/60 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="game-over-title"
+        className="w-full max-w-[380px] bg-white rounded-page border-2 border-koreksi p-6 text-center space-y-4 animate-pop-in"
+      >
+        {isKids && (
+          <div className="flex justify-center">
+            <AvatarBot
+              colorId={profile.botColor}
+              hatId={profile.botHat}
+              size="lg"
+              mood="sad"
+              animate={false}
+            />
+          </div>
+        )}
 
-        <div className="flex justify-center my-1">
-          <AvatarBot
-            colorId={profile.botColor}
-            hatId={profile.botHat}
-            size="lg"
-            mood="sad"
-            animate={false}
-          />
-        </div>
-
-        <h2 className="text-xl font-black text-slate-800 mt-1">
-          Jangan Menyerah, {profile.name || 'Sahabat'}!
-        </h2>
-        <p className="text-xs font-bold text-slate-500 mt-1 mb-5">
-          Nyawamu habis di{' '}
-          <span className="text-slate-700">
+        <div className="space-y-1">
+          <h2 id="game-over-title" className="text-xl font-bold text-tinta">
+            Kesempatan habis. Ulangi bagian ini?
+          </h2>
+          <p className="text-sm text-tinta/75">
             {surah.nameSimple}
-            {stageInfo ? ` Stage ${stageInfo.stageNumber} (Ayat ${stageInfo.startVerse}–${stageInfo.endVerse})` : ''}
-          </span>
-          . Yuk ulangi stage ini, kamu pasti bisa!
-        </p>
+            {stageInfo
+              ? `, Bagian ${stageInfo.stageNumber} (Ayat ${stageInfo.startVerse}–${stageInfo.endVerse})`
+              : ''}
+          </p>
+        </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 pt-1">
           <button
             type="button"
             onClick={() => {
               audioManager.playClick();
               onReplay();
             }}
-            className="btn-3d w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-base border-2 border-emerald-600 border-b-[5px] flex items-center justify-center gap-2 shadow-md"
+            className="w-full min-h-[48px] py-3 px-4 rounded-card bg-sampul hover:bg-sampul-gelap text-white font-semibold text-base flex items-center justify-center gap-2 transition"
           >
             <RotateCcw className="w-5 h-5" />
-            <span>Ulangi Stage</span>
+            <span>Ulangi</span>
           </button>
 
           <button
@@ -260,10 +266,10 @@ export function GameOverModal({ profile, surah, stageInfo = null, onReplay, onBa
               audioManager.playClick();
               onBackToList();
             }}
-            className="btn-3d w-full py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-2 border-slate-300 border-b-4 flex items-center justify-center gap-1.5"
+            className="w-full min-h-[48px] py-2.5 px-4 rounded-card bg-white hover:bg-halaman text-tinta font-semibold text-sm border border-daun flex items-center justify-center gap-1.5 transition"
           >
             <LayoutGrid className="w-4 h-4" />
-            <span>Kembali</span>
+            <span>Daftar surat</span>
           </button>
         </div>
       </div>
@@ -273,32 +279,38 @@ export function GameOverModal({ profile, surah, stageInfo = null, onReplay, onBa
 
 export function ConfirmResetModal({ playerName = '', onCancel, onConfirm }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-[350px] bg-white rounded-3xl border-2 border-rose-200 border-b-[6px] shadow-2xl p-5 text-center animate-pop-in">
-        <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-tinta/60 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-[360px] bg-white rounded-page border-2 border-koreksi p-6 text-center space-y-4 animate-pop-in"
+      >
+        <div className="w-12 h-12 mx-auto rounded-card bg-koreksi/10 text-koreksi flex items-center justify-center">
           <AlertTriangle className="w-6 h-6" />
         </div>
-        <h3 className="text-lg font-black text-slate-800">
-          Reset Progres {playerName ? playerName : 'Pemain'}?
-        </h3>
-        <p className="text-xs font-bold text-slate-500 mt-1 mb-5 leading-relaxed">
-          Semua bintang stage dan koin milik akun ini akan dikembalikan ke 0. Progres pemain lain di perangkat ini tetap aman.
-        </p>
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold text-tinta">
+            Hapus semua progres {playerName ? playerName : 'pemain'}?
+          </h3>
+          <p className="text-sm text-tinta/75 leading-relaxed">
+            Semua bintang dan koin pada profil ini akan dikembalikan ke nol. Progres pemain lain di perangkat ini tetap aman.
+          </p>
+        </div>
 
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={onCancel}
-            className="btn-3d py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-2 border-slate-300 border-b-4"
+            className="min-h-[48px] py-2.5 px-3 rounded-card bg-halaman hover:bg-daun/50 text-tinta font-semibold text-sm border border-daun"
           >
             Batal
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="btn-3d py-2.5 px-3 rounded-2xl bg-rose-500 hover:bg-rose-400 text-white font-black text-sm border-2 border-rose-600 border-b-4"
+            className="min-h-[48px] py-2.5 px-3 rounded-card bg-koreksi text-white font-semibold text-sm"
           >
-            Ya, Reset
+            Hapus progres
           </button>
         </div>
       </div>
