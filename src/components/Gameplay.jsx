@@ -70,7 +70,6 @@ export default function Gameplay({
   const [sessionCoins, setSessionCoins] = useState(0);
   const [combo, setCombo] = useState(0);
   const [hintsLeft, setHintsLeft] = useState(MAX_HINTS);
-  const [ghostText, setGhostText] = useState(false);
 
   const [wrongChoiceId, setWrongChoiceId] = useState(null);
   const [lastHintIndex, setLastHintIndex] = useState(null);
@@ -807,8 +806,6 @@ export default function Gameplay({
                   stageIndex={stageIndex}
                   cursor={mushafCursor}
                   arabicSize={arabicSize}
-                  ghostText={ghostText}
-                  onToggleGhostText={() => setGhostText((g) => !g)}
                   lastHintIndex={lastHintIndex}
                   recitingVerseNumber={recitingVerseNumber}
                   onListenAyah={handleListenAyah}
@@ -823,8 +820,6 @@ export default function Gameplay({
                   verseIndex={trVerseIndex}
                   wordCursor={trWordCursor}
                   arabicSize={arabicSize}
-                  ghostText={ghostText}
-                  onToggleGhostText={() => setGhostText((g) => !g)}
                   lastHintIndex={lastHintIndex}
                   recitingVerseNumber={recitingVerseNumber}
                   onListenAyah={handleListenAyah}

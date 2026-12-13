@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { BookOpen, Volume2 } from 'lucide-react';
 import { toArabicIndic } from '../services/QuranService.js';
-import audioManager from '../services/AudioManager.js';
 
 export default function TranslationBoard({
   surah,
@@ -10,8 +9,6 @@ export default function TranslationBoard({
   verseIndex,
   wordCursor,
   arabicSize = 28,
-  ghostText,
-  onToggleGhostText,
   lastHintIndex,
   recitingVerseNumber,
   onListenAyah,
@@ -50,31 +47,6 @@ export default function TranslationBoard({
             Halaman {verse.pageNumber}
           </span>
         </div>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={ghostText}
-          onClick={() => {
-            audioManager.playClick();
-            onToggleGhostText();
-          }}
-          className="inline-flex items-center gap-2.5 min-h-[48px] px-3 py-1.5 rounded-card bg-white border border-daun text-sm font-medium text-tinta hover:bg-daun/35 transition"
-        >
-          <span>Tampilkan petunjuk teks</span>
-          <span
-            aria-hidden="true"
-            className={`relative inline-flex items-center w-11 h-6 rounded-chip transition-colors ${
-              ghostText ? 'bg-sampul' : 'bg-daun'
-            }`}
-          >
-            <span
-              className={`w-5 h-5 rounded-chip bg-white border border-tinta/15 transition-transform ${
-                ghostText ? 'translate-x-5' : 'translate-x-0.5'
-              }`}
-            />
-          </span>
-        </button>
       </div>
 
       {/* Konten Utama: Ayat Arab Utuh + Slot Terjemahan */}
@@ -161,11 +133,7 @@ export default function TranslationBoard({
                     }}
                     className="inline-flex items-center justify-center min-w-[76px] min-h-[44px] px-3 py-1.5 rounded-card bg-daun border-b-2 border-dotted border-sampul font-bold text-base text-tinta"
                   >
-                    {ghostText ? (
-                      <span className="text-tinta/35 select-none">{word}</span>
-                    ) : (
-                      <span className="text-sampul text-sm font-semibold">Isi di sini</span>
-                    )}
+                    <span className="text-sampul text-sm font-semibold">Isi di sini</span>
                   </span>
                 );
               }
@@ -175,11 +143,7 @@ export default function TranslationBoard({
                   key={`${verse.id}-tr-${idx}`}
                   className="inline-flex items-center justify-center min-w-[56px] min-h-[40px] px-3 py-1.5 border-b-2 border-dotted border-sampul/40 font-medium text-base text-tinta/30"
                 >
-                  {ghostText ? (
-                    <span className="text-tinta/30 select-none">{word}</span>
-                  ) : (
-                    <span className="sr-only">Kata terjemahan kosong</span>
-                  )}
+                  <span className="sr-only">Kata terjemahan kosong</span>
                 </span>
               );
             })}

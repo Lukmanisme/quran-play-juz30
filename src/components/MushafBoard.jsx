@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Volume2 } from 'lucide-react';
 import { toArabicIndic } from '../services/QuranService.js';
-import audioManager from '../services/AudioManager.js';
 
 function AyahOrnament({ verseNumber, isReciting }) {
   return (
@@ -47,8 +46,6 @@ export default function MushafBoard({
   stageIndex,
   cursor,
   arabicSize = 28,
-  ghostText,
-  onToggleGhostText,
   lastHintIndex,
   recitingVerseNumber,
   onListenAyah,
@@ -73,11 +70,11 @@ export default function MushafBoard({
     <div className="flex-1 flex flex-col min-h-0 px-3 sm:px-5 pt-1.5 pb-1.5">
       {/* Toolbar ringkas satu baris di atas mushaf */}
       <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5">
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           <span className="text-sm font-semibold text-tinta bg-daun px-2.5 py-1 rounded-chip whitespace-nowrap">
             Hal. {stage.pageNumber}
           </span>
-          <span className="hidden min-[400px]:inline-flex text-sm font-semibold text-tinta bg-daun px-2.5 py-1 rounded-chip whitespace-nowrap">
+          <span className="text-sm font-semibold text-tinta bg-daun px-2.5 py-1 rounded-chip whitespace-nowrap">
             Ayat {stage.startVerse}–{stage.endVerse}
           </span>
           {recitingVerseNumber !== null && (
@@ -87,33 +84,6 @@ export default function MushafBoard({
             </span>
           )}
         </div>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={ghostText}
-          aria-label="Tampilkan petunjuk teks"
-          onClick={() => {
-            audioManager.playClick();
-            onToggleGhostText();
-          }}
-          className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[48px] px-2.5 sm:px-3 py-1 rounded-card bg-white border border-daun text-sm font-medium text-tinta hover:bg-daun/35 shrink-0 transition"
-        >
-          <span className="sm:hidden">Petunjuk</span>
-          <span className="hidden sm:inline">Tampilkan petunjuk teks</span>
-          <span
-            aria-hidden="true"
-            className={`relative inline-flex items-center w-10 h-5 rounded-chip transition-colors ${
-              ghostText ? 'bg-sampul' : 'bg-daun'
-            }`}
-          >
-            <span
-              className={`w-4 h-4 rounded-chip bg-white border border-tinta/15 transition-transform ${
-                ghostText ? 'translate-x-5' : 'translate-x-0.5'
-              }`}
-            />
-          </span>
-        </button>
       </div>
 
       {/* Halaman Mushaf (bingkai ganda sampul + emas di atas halaman gading) */}
@@ -204,13 +174,9 @@ export default function MushafBoard({
                           style={{ fontSize: `${arabicSize}px` }}
                           className="inline-flex items-end justify-center min-w-[68px] min-h-[48px] px-2.5 pb-1 rounded-lg bg-daun border-b-2 border-dotted border-sampul font-quran leading-[2.0]"
                         >
-                          {ghostText ? (
-                            <span className="text-tinta/30 select-none">{word}</span>
-                          ) : (
-                            <span className="text-sampul text-sm font-sans font-semibold pb-1">
-                              Isi di sini
-                            </span>
-                          )}
+                          <span className="text-sampul text-sm font-sans font-semibold pb-1">
+                            Isi di sini
+                          </span>
                         </span>
                       );
                     }
@@ -221,11 +187,7 @@ export default function MushafBoard({
                         style={{ fontSize: `${arabicSize}px` }}
                         className="inline-flex items-end justify-center min-w-[54px] min-h-[44px] px-2 pb-1 border-b-2 border-dotted border-sampul/40 font-quran leading-[2.0]"
                       >
-                        {ghostText ? (
-                          <span className="text-tinta/25 select-none">{word}</span>
-                        ) : (
-                          <span className="sr-only">Kata berikutnya</span>
-                        )}
+                        <span className="sr-only">Kata berikutnya</span>
                       </span>
                     );
                   })}
