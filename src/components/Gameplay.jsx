@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  X,
+  ArrowLeft,
   Heart,
-  Coins,
   RotateCcw,
-  Flame,
   Loader2,
   WifiOff,
   BookOpenCheck,
   Languages,
-  Volume2,
-  VolumeX,
+  Settings,
 } from 'lucide-react';
 import QuranService, {
   buildSurahStages,
@@ -18,6 +15,7 @@ import QuranService, {
 } from '../services/QuranService.js';
 import { getSurah } from '../data/quranIndex.js';
 import audioManager from '../services/AudioManager.js';
+import AvatarBot from './AvatarBot.jsx';
 import MushafBoard from './MushafBoard.jsx';
 import TranslationBoard from './TranslationBoard.jsx';
 import WordBank from './WordBank.jsx';
@@ -25,7 +23,7 @@ import { GameOverModal, LevelCompleteModal } from './Modals.jsx';
 
 const MAX_LIVES = 5;
 const MAX_HINTS = 3;
-const FLIGHT_DURATION_MS = 280;
+const FLIGHT_DURATION_MS = 260;
 
 export default function Gameplay({
   profile,
@@ -33,13 +31,19 @@ export default function Gameplay({
   startStageIndex = null,
   hasNextSegment,
   nextJuz,
-  onToggleSfx,
+  onOpenSettings,
   onExit,
   onRegisterSegmentStages,
   onCompleteStage,
+  onRecordMurajaahAyahs,
   onNextSegment,
   onNextJuz,
 }) {
+  const audienceMode = profile?.audienceMode === 'dewasa' ? 'dewasa' : 'anak';
+  const arabicSize = profile?.arabicSize || (audienceMode === 'anak' ? 32 : 28);
+  const choiceCount = audienceMode === 'dewasa' ? 6 : 4;
+  const reduceMotion = Boolean(profile?.reduceMotion);
+
   const surah = useMemo(() => getSurah(segment.surahId), [segment.surahId]);
   const isPartialSegment = useMemo(
     () =>
@@ -71,11 +75,11 @@ export default function Gameplay({
   const [wrongChoiceId, setWrongChoiceId] = useState(null);
   const [lastHintIndex, setLastHintIndex] = useState(null);
   const [recitingVerseNumber, setRecitingVerseNumber] = useState(null);
-  const [floatingPoints, setFloatingPoints] = useState(null);
   const [isFinishingStage, setIsFinishingStage] = useState(false);
   const [isWin, setIsWin] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
   const [flyingWords, setFlyingWords] = useState([]);
+  const [botNote, setBotNote] = useState('Pilih kata yang tepat untuk menyusun ayat.');
 
   const targetSlotRef = useRef(null);
   const wordBankGridRef = useRef(null);
@@ -140,9 +144,9 @@ export default function Gameplay({
       setHintsLeft(MAX_HINTS);
       setWrongChoiceId(null);
       setLastHintIndex(null);
-      setFloatingPoints(null);
       setIsWin(false);
       setIsGameOver(false);
+      setBotNote('Pilih kata yang tepat untuk menyusun ayat.');
     },
     [clearFlyingState]
   );
@@ -193,7 +197,6 @@ export default function Gameplay({
 
   const currentStage = stages[stageIndex] || null;
 
-  // Pool kata pengecoh dari stage aktif + 1 stage tetangga sebelum & sesudah
   const nearbyArabicWords = useMemo(() => {
     if (!stages.length) return [];
     const from = Math.max(0, stageIndex - 1);
@@ -237,7 +240,7 @@ export default function Gameplay({
   const choices = useMemo(() => {
     if (!targetWord) return isFinishingStage ? lastChoicesRef.current : [];
     const pool = mode === 'mushaf' ? nearbyArabicWords : nearbyTranslationWords;
-    const nextChoices = buildWordChoices(targetWord, pool, mode);
+    const nextChoices = buildWordChoices(targetWord, pool, mode, choiceCount);
     lastChoicesRef.current = nextChoices;
     return nextChoices;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -245,6 +248,7 @@ export default function Gameplay({
     targetWord,
     isFinishingStage,
     mode,
+    choiceCount,
     stageIndex,
     mushafCursor,
     trVerseIndex,
@@ -252,14 +256,6 @@ export default function Gameplay({
     nearbyArabicWords,
     nearbyTranslationWords,
   ]);
-
-  const triggerFloatingScore = (points, currentCombo) => {
-    setFloatingPoints({
-      id: Date.now() + Math.random(),
-      points,
-      combo: currentCombo,
-    });
-  };
 
   const finishStage = useCallback(
     (finalScore, finalLives, currentSessionCoins, { skipWinSfx = false } = {}) => {
@@ -285,8 +281,18 @@ export default function Gameplay({
         earnedCoins: totalEarned,
         mode,
       });
+      onRecordMurajaahAyahs?.(currentStage.verses?.length || 0);
     },
-    [currentStage, stageIndex, stages.length, surah.id, segment.juz, mode, onCompleteStage]
+    [
+      currentStage,
+      stageIndex,
+      stages.length,
+      surah.id,
+      segment.juz,
+      mode,
+      onCompleteStage,
+      onRecordMurajaahAyahs,
+    ]
   );
 
   const inFlightKeys = useMemo(
@@ -296,6 +302,7 @@ export default function Gameplay({
 
   const launchFlyingWord = useCallback(
     ({ slotKey, text, isArabic, isHint, sourceEl }) => {
+      if (reduceMotion) return false;
       const targetEl = targetSlotRef.current;
       if (!sourceEl || !targetEl || !text) return false;
 
@@ -345,7 +352,7 @@ export default function Gameplay({
 
       return true;
     },
-    [registerTimer]
+    [registerTimer, reduceMotion]
   );
 
   const advanceCorrectStep = useCallback(
@@ -366,8 +373,16 @@ export default function Gameplay({
       setScore(nextScore);
       setSessionCoins(nextSessionCoins);
       setCombo(nextCombo);
-      triggerFloatingScore(gained, isHint ? 0 : nextCombo);
       setLastHintIndex(isHint ? (mode === 'mushaf' ? mushafCursor : trWordCursor) : null);
+      if (audienceMode === 'anak') {
+        setBotNote(
+          isHint
+            ? 'Bagus, kita lanjut ke kata berikutnya!'
+            : nextCombo >= 3
+            ? 'Hebat! Teruskan hafalanmu!'
+            : 'Tepat sekali, lanjut!'
+        );
+      }
 
       if (mode === 'mushaf') {
         const currentItem = stageArabicItems[mushafCursor];
@@ -457,6 +472,7 @@ export default function Gameplay({
       combo,
       score,
       sessionCoins,
+      audienceMode,
       mode,
       mushafCursor,
       trWordCursor,
@@ -474,40 +490,101 @@ export default function Gameplay({
     ]
   );
 
-  const handleSelectChoice = (choice, sourceEl) => {
-    if (isWin || isGameOver || isFinishingStage || !targetWord) return;
+  const handleSelectChoice = useCallback(
+    (choice, sourceEl) => {
+      if (isWin || isGameOver || isFinishingStage || !targetWord) return;
 
-    if (choice.text === targetWord) {
-      advanceCorrectStep(false, sourceEl);
-    } else {
-      // Hening saat salah: cukup animasi getar merah tanpa SFX
-      setCombo(0);
-      setWrongChoiceId(choice.id);
-      setTimeout(() => {
-        setWrongChoiceId((prev) => (prev === choice.id ? null : prev));
-      }, 420);
+      if (choice.text === targetWord) {
+        advanceCorrectStep(false, sourceEl);
+      } else {
+        // Hening saat salah (tanpa SFX kesalahan, cukup getar singkat + tanda koreksi)
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(40);
+        }
+        setCombo(0);
+        setWrongChoiceId(choice.id);
+        if (audienceMode === 'anak') {
+          setBotNote('Tidak apa-apa, coba lihat lagi dengan tenang!');
+        }
+        setTimeout(() => {
+          setWrongChoiceId((prev) => (prev === choice.id ? null : prev));
+        }, 420);
 
-      const nextLives = lives - 1;
-      setLives(nextLives);
-      if (nextLives <= 0) {
+        const nextLives = lives - 1;
+        setLives(nextLives);
+        if (nextLives <= 0) {
+          audioManager.stopMurottal();
+          setRecitingVerseNumber(null);
+          audioManager.playGameOver();
+          setIsGameOver(true);
+        }
+      }
+    },
+    [isWin, isGameOver, isFinishingStage, targetWord, advanceCorrectStep, audienceMode, lives]
+  );
+
+  const handleUseHint = useCallback(
+    (hintBtnEl) => {
+      if (hintsLeft <= 0 || isWin || isGameOver || isFinishingStage || !targetWord) {
+        return;
+      }
+      const buttons = wordBankGridRef.current?.querySelectorAll('[data-choice-text]') || [];
+      const matchedBtn =
+        Array.from(buttons).find((el) => el.dataset.choiceText === targetWord) || hintBtnEl;
+      setHintsLeft((h) => h - 1);
+      advanceCorrectStep(true, matchedBtn);
+    },
+    [hintsLeft, isWin, isGameOver, isFinishingStage, targetWord, advanceCorrectStep]
+  );
+
+  const handleListenAyah = useCallback(
+    (verseNumber) => {
+      if (!verseNumber) return;
+      if (recitingVerseNumber === verseNumber) {
         audioManager.stopMurottal();
         setRecitingVerseNumber(null);
-        audioManager.playGameOver();
-        setIsGameOver(true);
+        return;
       }
-    }
-  };
+      setRecitingVerseNumber(verseNumber);
+      audioManager.playAyahAudio(surah.id, verseNumber, {
+        onEnded: () =>
+          setRecitingVerseNumber((prev) => (prev === verseNumber ? null : prev)),
+      });
+    },
+    [recitingVerseNumber, surah.id]
+  );
 
-  const handleUseHint = (hintBtnEl) => {
-    if (hintsLeft <= 0 || isWin || isGameOver || isFinishingStage || !targetWord) {
-      return;
-    }
-    const buttons = wordBankGridRef.current?.querySelectorAll('[data-choice-text]') || [];
-    const matchedBtn =
-      Array.from(buttons).find((el) => el.dataset.choiceText === targetWord) || hintBtnEl;
-    setHintsLeft((h) => h - 1);
-    advanceCorrectStep(true, matchedBtn);
-  };
+  // Navigasi keyboard: tombol 1-6 memilih kata, tombol H untuk Bantuan
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (isWin || isGameOver || isFinishingStage || !targetWord) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.key >= '1' && e.key <= '6') {
+        const idx = Number(e.key) - 1;
+        if (idx < choices.length) {
+          e.preventDefault();
+          const btnEl = wordBankGridRef.current?.children?.[idx] || null;
+          handleSelectChoice(choices[idx], btnEl);
+        }
+      } else if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        handleUseHint(null);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    isWin,
+    isGameOver,
+    isFinishingStage,
+    targetWord,
+    choices,
+    handleSelectChoice,
+    handleUseHint,
+  ]);
 
   const handleNextStage = () => {
     if (stageIndex + 1 >= stages.length) return;
@@ -533,131 +610,128 @@ export default function Gameplay({
 
   const progressLabel = useMemo(() => {
     if (!stages.length || !currentStage) return '';
-    if (mode === 'mushaf') {
-      return `Stage ${stageIndex + 1}/${stages.length} • Hal. ${currentStage.pageNumber} (Ayat ${currentStage.startVerse}–${currentStage.endVerse})`;
-    }
-    const verse = currentTrVerse || currentStage.verses[0];
-    return `Stage ${stageIndex + 1}/${stages.length} • Ayat ${verse?.verseNumber}`;
-  }, [stages.length, currentStage, mode, stageIndex, currentTrVerse]);
+    return `Bagian ${stageIndex + 1} dari ${stages.length}`;
+  }, [stages.length, currentStage, stageIndex]);
 
   return (
-    <div className="min-h-[100dvh] w-full bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 flex justify-center md:py-3 md:px-4">
-      <div className="relative w-full max-w-4xl h-[100dvh] md:h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden bg-sky-50/70 shadow-xl md:rounded-3xl md:border-2 md:border-sky-200/90">
-        {/* Top Header */}
-        <header className="px-3 pt-3 pb-2 bg-white/95 border-b-2 border-sky-200 shadow-sm shrink-0">
+    <div className="min-h-[100dvh] w-full bg-halaman text-tinta flex justify-center md:py-3 md:px-4">
+      <div className="relative w-full max-w-4xl h-[100dvh] md:h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden bg-halaman md:rounded-page md:border-2 md:border-daun">
+        {/* Header Fokus */}
+        <header className="px-3 sm:px-5 pt-3 pb-2.5 bg-white border-b border-daun shrink-0">
           <div className="flex items-center justify-between gap-2 mb-2">
             <button
               type="button"
               onClick={handleExit}
-              aria-label="Keluar ke daftar surat"
-              className="btn-3d w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 border-b-4 flex items-center justify-center text-slate-600 shrink-0"
+              aria-label="Kembali ke daftar surat"
+              className="w-12 h-12 rounded-card bg-halaman hover:bg-daun/50 border border-daun flex items-center justify-center text-tinta shrink-0 transition"
             >
-              <X className="w-5 h-5" strokeWidth={2.5} />
+              <ArrowLeft className="w-5 h-5" />
             </button>
 
             <div className="text-center min-w-0 flex-1">
-              <div className="flex items-center justify-center gap-1.5">
-                <span className="font-black text-slate-800 text-sm sm:text-base truncate">
+              <div className="flex items-center justify-center gap-2">
+                <span className="font-bold text-tinta text-base sm:text-lg truncate">
                   {surah.nameSimple}
                 </span>
-                <span dir="rtl" lang="ar" className="font-arabic text-lg text-emerald-700 leading-none">
+                <span
+                  dir="rtl"
+                  lang="ar"
+                  className="font-quran text-xl text-sampul-gelap leading-none shrink-0"
+                >
                   {surah.nameArabic}
                 </span>
               </div>
               {progressLabel && (
-                <p className="text-[11px] font-extrabold text-sky-700 truncate">
+                <p className="text-sm font-medium text-tinta/75 truncate">
                   {progressLabel}
                 </p>
               )}
             </div>
 
-            <div className="inline-flex bg-sky-100 p-0.5 rounded-xl border border-sky-200 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleToggleMode('mushaf')}
-                title="Mode Susun Ayat (Mushaf)"
-                className={`px-2 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition ${
-                  mode === 'mushaf'
-                    ? 'bg-emerald-500 text-white shadow-sm'
-                    : 'text-sky-800 hover:bg-white/60'
-                }`}
-              >
-                <BookOpenCheck className="w-3.5 h-3.5" />
-                <span className="hidden min-[380px]:inline">Ayat</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleToggleMode('translation')}
-                title="Mode Susun Terjemahan"
-                className={`px-2 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition ${
-                  mode === 'translation'
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : 'text-sky-800 hover:bg-white/60'
-                }`}
-              >
-                <Languages className="w-3.5 h-3.5" />
-                <span className="hidden min-[380px]:inline">Arti</span>
-              </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="inline-flex bg-halaman p-1 rounded-card border border-daun">
+                <button
+                  type="button"
+                  onClick={() => handleToggleMode('mushaf')}
+                  title="Mode Susun Ayat"
+                  className={`min-h-[40px] px-2.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition ${
+                    mode === 'mushaf'
+                      ? 'bg-sampul text-white'
+                      : 'text-tinta hover:bg-daun/50'
+                  }`}
+                >
+                  <BookOpenCheck className="w-4 h-4 shrink-0" />
+                  <span className="hidden min-[380px]:inline">Ayat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleMode('translation')}
+                  title="Mode Susun Terjemahan"
+                  className={`min-h-[40px] px-2.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition ${
+                    mode === 'translation'
+                      ? 'bg-sampul text-white'
+                      : 'text-tinta hover:bg-daun/50'
+                  }`}
+                >
+                  <Languages className="w-4 h-4 shrink-0" />
+                  <span className="hidden min-[380px]:inline">Arti</span>
+                </button>
+              </div>
+
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.playClick();
+                    onOpenSettings();
+                  }}
+                  aria-label="Pengaturan"
+                  title="Pengaturan"
+                  className="w-12 h-12 rounded-card bg-halaman hover:bg-daun/50 border border-daun flex items-center justify-center text-tinta shrink-0 transition"
+                >
+                  <Settings className="w-5 h-5" />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Status Bar */}
+          {/* Bar Kesempatan & Pilih Bagian */}
           <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
-            <div className="flex items-center gap-0.5" aria-label={`Nyawa tersisa ${lives}`}>
+            <div
+              className="flex items-center gap-1"
+              aria-label={`${lives} kesempatan tersisa`}
+            >
               {Array.from({ length: MAX_LIVES }, (_, idx) => {
                 const alive = idx < lives;
                 return (
                   <Heart
                     key={idx}
-                    className={`w-5 h-5 transition-all ${
+                    className={`w-5 h-5 transition-colors ${
                       alive
-                        ? 'text-rose-500 fill-rose-500 scale-100'
-                        : 'text-slate-300 fill-slate-200 scale-90'
+                        ? 'text-koreksi fill-koreksi'
+                        : 'text-daun fill-daun/35'
                     }`}
                   />
                 );
               })}
             </div>
 
-            <div className="relative flex items-center gap-1.5">
-              <div className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                <span className="text-[11px] font-extrabold text-emerald-700">Skor</span>
-                <span className="text-xs font-black text-emerald-900">{score}</span>
-              </div>
-
-              <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                <Coins className="w-3.5 h-3.5 text-amber-500" />
-                <span className="text-xs font-black text-amber-800">
-                  {(profile.coins || 0) + sessionCoins}
-                </span>
-              </div>
-
-              {floatingPoints && (
-                <span
-                  key={floatingPoints.id}
-                  className="pointer-events-none absolute -top-5 right-6 text-xs font-black text-emerald-600 bg-white/95 px-2 py-0.5 rounded-full shadow border border-emerald-200 animate-float-up"
-                >
-                  +{floatingPoints.points}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {stages.length > 1 && (
                 <select
-                  aria-label="Pilih stage"
+                  aria-label="Pilih bagian"
                   value={stageIndex}
                   onChange={(e) => {
                     audioManager.playClick();
                     resetStageState(Number(e.target.value));
                   }}
-                  className="bg-sky-50 border border-sky-300 rounded-xl px-2 py-1 text-[11px] font-extrabold text-sky-900 focus:outline-none focus:border-emerald-400"
+                  className="min-h-[48px] bg-halaman border border-daun rounded-card px-3 text-sm font-semibold text-tinta focus:outline-none focus:border-bantuan"
                 >
                   {stages.map((st, idx) => {
                     const done = (profile.stageProgress?.[st.stageId]?.stars || 0) > 0;
                     return (
                       <option key={st.stageId} value={idx}>
-                        {done ? '✓ ' : ''}Stg {idx + 1} ({st.startVerse}–{st.endVerse})
+                        {done ? 'Selesai - ' : ''}Bagian {idx + 1} (Ayat {st.startVerse}–{st.endVerse})
                       </option>
                     );
                   })}
@@ -667,85 +741,57 @@ export default function Gameplay({
               <button
                 type="button"
                 onClick={() => {
-                  onToggleSfx?.();
-                  audioManager.playClick();
-                }}
-                aria-label={profile.sfxEnabled ? 'Matikan suara' : 'Nyalakan suara'}
-                title={profile.sfxEnabled ? 'Suara Aktif' : 'Suara Mati'}
-                className="btn-3d p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 border-b-2 text-slate-700"
-              >
-                {profile.sfxEnabled ? (
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-                ) : (
-                  <VolumeX className="w-3.5 h-3.5 text-slate-400" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
                   audioManager.playClick();
                   resetStageState(stageIndex);
                 }}
-                title="Ulangi stage ini dari awal"
-                className="btn-3d inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 border-b-2 text-[11px] font-extrabold text-slate-700"
+                title="Ulangi bagian ini dari awal"
+                className="inline-flex items-center gap-1.5 min-h-[48px] px-3.5 rounded-card bg-halaman hover:bg-daun/50 border border-daun text-sm font-semibold text-tinta transition"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>Ulangi</span>
               </button>
             </div>
           </div>
         </header>
 
-        {/* Banner Fallback Parsial atau Combo Badge */}
-        {(surahData?.isPartialFallback || combo >= 5) && (
-          <div className="px-3 pt-1.5 flex items-center justify-between gap-2 shrink-0">
-            {surahData?.isPartialFallback ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-full">
-                <WifiOff className="w-3 h-3" />
-                Mode Offline (Ayat 1–10)
-              </span>
-            ) : (
-              <span />
-            )}
-
-            {combo >= 5 && (
-              <span className="inline-flex items-center gap-1 text-xs font-black text-white bg-gradient-to-r from-orange-500 to-rose-500 px-3 py-0.5 rounded-full shadow animate-pop-in">
-                <Flame className="w-3.5 h-3.5 fill-amber-200 text-amber-200" />
-                Combo x{combo}! 🔥
-              </span>
-            )}
+        {/* Banner Mode Offline Parsial */}
+        {surahData?.isPartialFallback && (
+          <div className="px-4 pt-2 flex items-center shrink-0">
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-tinta bg-emas/15 border border-emas px-3 py-1 rounded-chip">
+              <WifiOff className="w-4 h-4 text-emas shrink-0" />
+              <span>Mode offline (ayat 1–10)</span>
+            </span>
           </div>
         )}
 
         {/* Area Permainan Tengah */}
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-            <Loader2 className="w-10 h-10 text-emerald-500 animate-spin mb-3" />
-            <p className="font-black text-slate-700">Memuat {surah.nameSimple}...</p>
-            <p className="text-xs font-bold text-slate-500 mt-1">
-              Menyiapkan ayat per kata &amp; terjemahan Kemenag RI
+            <Loader2 className="w-10 h-10 text-sampul animate-spin mb-3" />
+            <p className="font-bold text-base text-tinta">Memuat {surah.nameSimple}...</p>
+            <p className="text-sm text-tinta/75 mt-1">
+              Menyiapkan ayat per kata dan terjemahan Kemenag RI
             </p>
           </div>
         ) : loadError ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-500 flex items-center justify-center mb-3">
+            <div className="w-14 h-14 rounded-card bg-koreksi/10 text-koreksi flex items-center justify-center mb-3">
               <WifiOff className="w-7 h-7" />
             </div>
-            <p className="font-black text-slate-800 mb-1">Ups, Gagal Memuat Surat</p>
-            <p className="text-xs font-bold text-slate-500 mb-5 max-w-[280px]">{loadError}</p>
+            <p className="font-bold text-lg text-tinta mb-1">Gagal memuat surat</p>
+            <p className="text-sm text-tinta/75 mb-5 max-w-[300px]">{loadError}</p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={loadSegmentContent}
-                className="btn-3d px-4 py-2.5 rounded-2xl bg-emerald-500 text-white font-black text-sm border-2 border-emerald-600 border-b-4"
+                className="min-h-[48px] px-5 rounded-card bg-sampul text-white font-semibold text-base"
               >
-                Coba Lagi
+                Coba lagi
               </button>
               <button
                 type="button"
                 onClick={handleExit}
-                className="btn-3d px-4 py-2.5 rounded-2xl bg-white text-slate-700 font-extrabold text-sm border-2 border-slate-300 border-b-4"
+                className="min-h-[48px] px-5 rounded-card bg-white text-tinta font-semibold text-base border border-daun"
               >
                 Kembali
               </button>
@@ -759,10 +805,12 @@ export default function Gameplay({
                 stage={currentStage}
                 stageIndex={stageIndex}
                 cursor={mushafCursor}
+                arabicSize={arabicSize}
                 ghostText={ghostText}
                 onToggleGhostText={() => setGhostText((g) => !g)}
                 lastHintIndex={lastHintIndex}
                 recitingVerseNumber={recitingVerseNumber}
+                onListenAyah={handleListenAyah}
                 targetSlotRef={targetSlotRef}
                 inFlightKeys={inFlightKeys}
               />
@@ -773,18 +821,37 @@ export default function Gameplay({
                 stageIndex={stageIndex}
                 verseIndex={trVerseIndex}
                 wordCursor={trWordCursor}
+                arabicSize={arabicSize}
                 ghostText={ghostText}
                 onToggleGhostText={() => setGhostText((g) => !g)}
                 lastHintIndex={lastHintIndex}
                 recitingVerseNumber={recitingVerseNumber}
+                onListenAyah={handleListenAyah}
                 targetSlotRef={targetSlotRef}
                 inFlightKeys={inFlightKeys}
               />
             )}
 
+            {/* Pendamping lembut khusus mode Anak (tidak pernah menutupi teks Arab) */}
+            {audienceMode === 'anak' && (
+              <div className="px-4 pb-1.5 flex items-center gap-2 shrink-0">
+                <AvatarBot
+                  colorId={profile.botColor}
+                  hatId={profile.botHat}
+                  size="xs"
+                  animate={false}
+                  mood={wrongChoiceId ? 'sad' : combo >= 3 ? 'celebrate' : 'happy'}
+                />
+                <span className="text-sm font-medium text-tinta bg-white border border-daun px-3 py-1 rounded-chip">
+                  {botNote}
+                </span>
+              </div>
+            )}
+
             <WordBank
               choices={choices}
               mode={mode}
+              audienceMode={audienceMode}
               hintsLeft={hintsLeft}
               wrongChoiceId={wrongChoiceId}
               highlightedHintId={null}
@@ -796,7 +863,7 @@ export default function Gameplay({
           </>
         ) : null}
 
-        {/* Popup Stage / Level Selesai */}
+        {/* Popup Bagian Selesai */}
         {isWin && currentStage && (
           <LevelCompleteModal
             profile={profile}
@@ -834,7 +901,7 @@ export default function Gameplay({
           />
         )}
 
-        {/* Popup Game Over */}
+        {/* Popup Kesempatan Habis */}
         {isGameOver && (
           <GameOverModal
             profile={profile}
@@ -872,17 +939,17 @@ export default function Gameplay({
                   opacity: flight.launched ? 0.92 : 1,
                   transition: `transform ${FLIGHT_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${FLIGHT_DURATION_MS}ms ease`,
                 }}
-                className={`fixed rounded-2xl border-2 border-b-[5px] px-3 py-1.5 flex items-center justify-center text-center shadow-lg ${
+                className={`fixed rounded-card border-2 px-3 py-1.5 flex items-center justify-center text-center ${
                   flight.isHint
-                    ? 'bg-amber-100 border-amber-400 text-amber-900'
-                    : 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                    ? 'bg-emas/15 border-emas text-tinta'
+                    : 'bg-daun border-sampul text-tinta'
                 }`}
               >
                 <span
                   className={
                     flight.isArabic
-                      ? 'font-arabic text-[22px] sm:text-[24px] leading-[1.9] select-none'
-                      : 'font-extrabold text-sm leading-snug select-none break-words'
+                      ? 'font-quran text-[26px] leading-[1.9] select-none'
+                      : 'font-bold text-base leading-snug select-none break-words'
                   }
                 >
                   {flight.text}

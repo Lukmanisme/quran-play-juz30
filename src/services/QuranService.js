@@ -165,9 +165,15 @@ function shuffleArray(arr) {
 }
 
 /**
- * Hasilkan 6 tombol kata acak: 1 kata benar + 5 kata pengecoh dari stage aktif & tetangga.
+ * Hasilkan 4 (Anak) atau 6 (Dewasa) tombol kata acak: 1 kata benar + kata pengecoh.
  */
-export function buildWordChoices(targetWord, distractorPoolWords = [], mode = 'mushaf') {
+export function buildWordChoices(
+  targetWord,
+  distractorPoolWords = [],
+  mode = 'mushaf',
+  choiceCount = 6
+) {
+  const distractorTarget = Math.max(1, Number(choiceCount) - 1);
   const seen = new Set([targetWord]);
   const uniquePool = [];
 
@@ -178,12 +184,12 @@ export function buildWordChoices(targetWord, distractorPoolWords = [], mode = 'm
     }
   }
 
-  const distractors = shuffleArray(uniquePool).slice(0, 5);
+  const distractors = shuffleArray(uniquePool).slice(0, distractorTarget);
 
-  if (distractors.length < 5) {
+  if (distractors.length < distractorTarget) {
     const extraPool = mode === 'mushaf' ? EXTRA_ARABIC_DISTRACTORS : EXTRA_ID_DISTRACTORS;
     for (const extra of shuffleArray(extraPool)) {
-      if (distractors.length >= 5) break;
+      if (distractors.length >= distractorTarget) break;
       if (!seen.has(extra)) {
         seen.add(extra);
         distractors.push(extra);

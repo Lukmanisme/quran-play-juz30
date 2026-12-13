@@ -1,17 +1,57 @@
 import React, { useEffect, useRef } from 'react';
-import { Eye, EyeOff, Volume2 } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 import { toArabicIndic } from '../services/QuranService.js';
 import audioManager from '../services/AudioManager.js';
+
+function AyahOrnament({ verseNumber, isReciting }) {
+  return (
+    <span
+      title={`Ayat ${verseNumber}`}
+      className={`relative inline-flex items-center justify-center w-10 h-10 mx-1 shrink-0 transition-transform ${
+        isReciting ? 'scale-105' : ''
+      }`}
+    >
+      <svg
+        viewBox="0 0 40 40"
+        className="w-10 h-10"
+        aria-hidden="true"
+      >
+        <circle
+          cx="20"
+          cy="20"
+          r="17"
+          fill={isReciting ? '#D3EBDF' : '#F6FAF7'}
+          stroke="#B8862B"
+          strokeWidth="2.5"
+        />
+        <circle
+          cx="20"
+          cy="20"
+          r="13.5"
+          fill="none"
+          stroke="#B8862B"
+          strokeWidth="1"
+          strokeDasharray="2 2"
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center font-quran text-base font-bold text-tinta leading-none">
+        {toArabicIndic(verseNumber)}
+      </span>
+    </span>
+  );
+}
 
 export default function MushafBoard({
   surah,
   stage,
   stageIndex,
   cursor,
+  arabicSize = 28,
   ghostText,
   onToggleGhostText,
   lastHintIndex,
   recitingVerseNumber,
+  onListenAyah,
   targetSlotRef,
   inFlightKeys,
 }) {
@@ -27,57 +67,70 @@ export default function MushafBoard({
     }
   }, [cursor, stageIndex]);
 
-  // Hitung offset token kumulatif tiap ayat pada stage ini
   let runningIndex = 0;
 
   return (
     <div className="flex-1 flex flex-col min-h-0 px-3 sm:px-5 pt-2 pb-2">
-      {/* Toolbar kecil di atas mushaf */}
-      <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-[11px] font-extrabold text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full border border-emerald-200 truncate">
-            Hal. {stage.pageNumber} • Ayat {stage.startVerse}–{stage.endVerse}
+      {/* Toolbar di atas mushaf */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span className="text-sm font-semibold text-tinta bg-daun px-3 py-1 rounded-chip">
+            Halaman {stage.pageNumber}
+          </span>
+          <span className="text-sm font-semibold text-tinta bg-daun px-3 py-1 rounded-chip">
+            Ayat {stage.startVerse}–{stage.endVerse}
           </span>
           {recitingVerseNumber !== null && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-800 bg-emerald-200/90 px-2 py-0.5 rounded-full border border-emerald-400 shadow-sm animate-pulse shrink-0">
-              <Volume2 className="w-3 h-3" />
-              <span>Ayat {recitingVerseNumber}</span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-sampul-gelap bg-daun border border-sampul px-3 py-1 rounded-chip">
+              <Volume2 className="w-4 h-4 shrink-0" />
+              <span>Memutar ayat {recitingVerseNumber}</span>
             </span>
           )}
         </div>
 
         <button
           type="button"
+          role="switch"
+          aria-checked={ghostText}
           onClick={() => {
             audioManager.playClick();
             onToggleGhostText();
           }}
-          className={`btn-3d inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border-2 border-b-4 transition ${
-            ghostText
-              ? 'bg-amber-100 border-amber-300 text-amber-800'
-              : 'bg-white border-slate-200 text-slate-600'
-          }`}
+          className="inline-flex items-center gap-2.5 min-h-[48px] px-3 py-1.5 rounded-card bg-white border border-daun text-sm font-medium text-tinta hover:bg-daun/35 transition"
         >
-          {ghostText ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-          <span>Ghost Text {ghostText ? 'On' : 'Off'}</span>
+          <span>Tampilkan petunjuk teks</span>
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex items-center w-11 h-6 rounded-chip transition-colors ${
+              ghostText ? 'bg-sampul' : 'bg-daun'
+            }`}
+          >
+            <span
+              className={`w-5 h-5 rounded-chip bg-white border border-tinta/15 transition-transform ${
+                ghostText ? 'translate-x-5' : 'translate-x-0.5'
+              }`}
+            />
+          </span>
         </button>
       </div>
 
-      {/* Halaman Mushaf */}
-      <div className="flex-1 min-h-0 overflow-y-auto rounded-3xl border-[3px] border-emerald-700/35 bg-[#fdfaf0] shadow-inner p-2 sm:p-3">
-        <div className="mushaf-paper min-h-full rounded-2xl border border-emerald-600/30 p-3 sm:p-5 md:p-6">
+      {/* Halaman Mushaf (bingkai ganda sampul + emas di atas halaman gading) */}
+      <div className="flex-1 min-h-0 overflow-y-auto rounded-page border-2 border-sampul bg-halaman p-2 sm:p-2.5">
+        <div className="mushaf-paper min-h-full rounded-card border-2 border-emas p-3.5 sm:p-5 md:p-6">
           {/* Banner Hijau Nama Surat */}
-          <div className="relative rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-700 text-white px-4 py-2 mb-3 border-2 border-amber-300/70 shadow-sm flex items-center justify-between">
-            <div className="text-left">
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-100">
+          <div className="rounded-card bg-sampul text-white px-4 py-3 mb-4 border border-emas flex items-center justify-between gap-3">
+            <div className="text-left min-w-0">
+              <span className="block text-sm font-medium text-white/90">
                 Surat ke-{surah.id}
               </span>
-              <span className="font-black text-sm">{surah.nameSimple}</span>
+              <span className="font-bold text-lg text-white truncate block">
+                {surah.nameSimple}
+              </span>
             </div>
             <span
               dir="rtl"
               lang="ar"
-              className="font-arabic text-2xl leading-none text-amber-100 drop-shadow-sm"
+              className="font-quran text-2xl leading-none text-white shrink-0"
             >
               سُورَةُ {surah.nameArabic}
             </span>
@@ -85,11 +138,12 @@ export default function MushafBoard({
 
           {/* Basmalah pada bagian awal surat */}
           {stageIndex === 0 && surah.bismillahPre && (
-            <div className="text-center pb-2 mb-3 border-b border-emerald-600/15">
+            <div className="text-center pb-3 mb-4 border-b border-emas/40">
               <p
                 dir="rtl"
                 lang="ar"
-                className="font-arabic text-xl sm:text-2xl leading-[2.1] text-emerald-900"
+                style={{ fontSize: `${arabicSize}px` }}
+                className="font-quran leading-[2.2] text-sampul-gelap"
               >
                 بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
               </p>
@@ -100,12 +154,13 @@ export default function MushafBoard({
           <div
             dir="rtl"
             lang="ar"
-            className="flex flex-wrap items-center justify-start gap-x-2 gap-y-3 text-right"
+            className="flex flex-wrap items-center justify-start gap-x-2.5 gap-y-3.5 text-right"
           >
             {stage.verses.map((verse) => {
               const verseStart = runningIndex;
               runningIndex += verse.arabicWords.length;
               const isReciting = recitingVerseNumber === verse.verseNumber;
+              const isVerseComplete = verseStart + verse.arabicWords.length <= cursor;
 
               return (
                 <React.Fragment key={verse.id}>
@@ -120,14 +175,15 @@ export default function MushafBoard({
                       return (
                         <span
                           key={`${verse.id}-${wIdx}`}
-                          className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-xl font-arabic text-[22px] sm:text-[26px] leading-[2.15] transition-all duration-300 ${
+                          style={{ fontSize: `${arabicSize}px` }}
+                          className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-lg font-quran leading-[2.2] transition-colors duration-200 ${
                             isFlying
                               ? 'opacity-0'
                               : isReciting
-                              ? 'bg-emerald-100/90 text-emerald-950 ring-1 ring-emerald-400/80 shadow-[0_0_12px_rgba(16,185,129,0.28)]'
+                              ? 'bg-daun text-sampul-gelap'
                               : wasHinted
-                              ? 'bg-amber-100/90 text-amber-900 ring-1 ring-amber-300 animate-pop-in'
-                              : 'text-slate-900 animate-pop-in'
+                              ? 'bg-emas/15 text-tinta animate-pop-in'
+                              : 'text-tinta animate-pop-in'
                           }`}
                         >
                           {word}
@@ -143,13 +199,14 @@ export default function MushafBoard({
                             activeRef.current = el;
                             if (targetSlotRef) targetSlotRef.current = el;
                           }}
-                          className="inline-flex items-center justify-center min-w-[58px] min-h-[44px] px-2.5 py-0.5 rounded-xl bg-amber-200/95 border-2 border-amber-400 ring-2 ring-amber-300/60 shadow-sm font-arabic text-[21px] sm:text-[24px] leading-[2.1]"
+                          style={{ fontSize: `${arabicSize}px` }}
+                          className="inline-flex items-end justify-center min-w-[68px] min-h-[48px] px-2.5 pb-1 rounded-lg bg-daun border-b-2 border-dotted border-sampul font-quran leading-[2.0]"
                         >
                           {ghostText ? (
-                            <span className="text-amber-900/30 select-none">{word}</span>
+                            <span className="text-tinta/30 select-none">{word}</span>
                           ) : (
-                            <span className="text-amber-700/70 font-sans text-xs font-black tracking-widest">
-                              •••
+                            <span className="text-sampul text-sm font-sans font-semibold pb-1">
+                              Isi di sini
                             </span>
                           )}
                         </span>
@@ -159,28 +216,43 @@ export default function MushafBoard({
                     return (
                       <span
                         key={`${verse.id}-${wIdx}`}
-                        className="inline-flex items-center justify-center min-w-[48px] min-h-[42px] px-2 py-0.5 rounded-xl bg-emerald-900/[0.04] border border-dashed border-emerald-700/25 font-arabic text-[21px] sm:text-[24px] leading-[2.1]"
+                        style={{ fontSize: `${arabicSize}px` }}
+                        className="inline-flex items-end justify-center min-w-[54px] min-h-[44px] px-2 pb-1 border-b-2 border-dotted border-sampul/40 font-quran leading-[2.0]"
                       >
                         {ghostText ? (
-                          <span className="text-slate-700/25 select-none">{word}</span>
+                          <span className="text-tinta/25 select-none">{word}</span>
                         ) : (
-                          <span className="text-emerald-700/25 font-sans text-xs font-bold">
-                            —
-                          </span>
+                          <span className="sr-only">Kata berikutnya</span>
                         )}
                       </span>
                     );
                   })}
 
-                  {/* Ornamen Nomor Ayat Bulat Hijau */}
-                  <span
-                    title={`Ayat ${verse.verseNumber}`}
-                    className={`inline-flex items-center justify-center w-8 h-8 mx-0.5 rounded-full bg-emerald-600 text-amber-100 border-2 border-amber-300 shadow-sm font-arabic text-base leading-none shrink-0 transition-all duration-300 ${
-                      isReciting ? 'ring-4 ring-emerald-300/80 scale-110' : ''
-                    }`}
-                  >
-                    {toArabicIndic(verse.verseNumber)}
-                  </span>
+                  <AyahOrnament
+                    verseNumber={verse.verseNumber}
+                    isReciting={isReciting}
+                  />
+
+                  {isVerseComplete && onListenAyah && (
+                    <button
+                      type="button"
+                      dir="ltr"
+                      lang="id"
+                      onClick={() => onListenAyah(verse.verseNumber)}
+                      className={`inline-flex items-center gap-1.5 min-h-[48px] px-3 rounded-chip border text-sm font-semibold transition ${
+                        isReciting
+                          ? 'bg-sampul text-white border-sampul'
+                          : 'bg-white text-sampul-gelap border-daun hover:bg-daun/50'
+                      }`}
+                    >
+                      <Volume2 className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isReciting
+                          ? `Menghentikan ayat ${verse.verseNumber}`
+                          : `Dengarkan ayat ${verse.verseNumber}`}
+                      </span>
+                    </button>
+                  )}
                 </React.Fragment>
               );
             })}

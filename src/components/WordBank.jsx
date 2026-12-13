@@ -1,9 +1,10 @@
 import React from 'react';
-import { Lightbulb } from 'lucide-react';
+import { Lightbulb, X } from 'lucide-react';
 
 export default function WordBank({
   choices,
   mode,
+  audienceMode = 'anak',
   hintsLeft,
   wrongChoiceId,
   highlightedHintId,
@@ -13,33 +14,45 @@ export default function WordBank({
   onUseHint,
 }) {
   const isArabic = mode === 'mushaf';
+  const isKids = audienceMode !== 'dewasa';
 
   return (
-    <section className="bg-white/95 backdrop-blur-md border-t-2 border-sky-200 rounded-t-3xl px-3.5 sm:px-5 pt-3 pb-4 shadow-[0_-6px_20px_rgba(14,165,233,0.12)]">
-      {/* Header Label + Hint Button */}
-      <div className="flex items-center justify-between mb-2.5">
-        <span className="text-xs font-black text-slate-600 uppercase tracking-wide">
-          Ketuk kata berikutnya
+    <section
+      aria-label="Pilihan kata"
+      className="bg-white border-t-2 border-daun rounded-t-page px-4 sm:px-6 pt-3 pb-4 shrink-0"
+    >
+      {/* Label + Tombol Bantuan */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <span className="text-base font-bold text-tinta">
+          Pilih kata berikutnya
         </span>
 
         <button
           type="button"
           disabled={disabled || hintsLeft <= 0}
           onClick={(e) => onUseHint(e.currentTarget)}
-          className={`btn-3d inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-b-4 text-xs font-black transition ${
+          title="Bantuan (tombol H)"
+          className={`btn-3d inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-card border-2 border-b-[4px] text-sm font-bold transition ${
             hintsLeft > 0 && !disabled
-              ? 'bg-amber-300 hover:bg-amber-200 border-amber-500 text-amber-950 shadow-sm'
-              : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+              ? 'bg-bantuan text-white border-bantuan hover:opacity-95'
+              : 'bg-daun/40 border-daun text-tinta/45 cursor-not-allowed'
           }`}
         >
-          <Lightbulb className="w-4 h-4" />
-          <span>Hint ({hintsLeft})</span>
+          <Lightbulb className="w-4 h-4 shrink-0" />
+          <span>Bantuan ({hintsLeft})</span>
         </button>
       </div>
 
-      {/* 6 Pilihan Kata Acak */}
-      <div ref={gridRef} className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
-        {choices.map((choice) => {
+      {/* Pilihan Kata (4 besar untuk Anak, 6 ringkas untuk Dewasa) */}
+      <div
+        ref={gridRef}
+        className={
+          isKids
+            ? 'grid grid-cols-2 gap-3'
+            : 'grid grid-cols-2 sm:grid-cols-3 gap-2.5'
+        }
+      >
+        {choices.map((choice, idx) => {
           const isWrong = wrongChoiceId === choice.id;
           const isHinted = highlightedHintId === choice.id;
 
@@ -52,19 +65,29 @@ export default function WordBank({
               onClick={(e) => onSelectChoice(choice, e.currentTarget)}
               dir={isArabic ? 'rtl' : 'ltr'}
               lang={isArabic ? 'ar' : 'id'}
-              className={`btn-3d min-h-[54px] px-3 py-1.5 rounded-2xl border-2 border-b-[5px] flex items-center justify-center text-center transition ${
+              aria-label={`Pilihan ${idx + 1}: ${choice.text}`}
+              className={`btn-3d relative px-3 py-2 rounded-card border-2 border-b-[4px] flex items-center justify-center gap-2 text-center transition ${
+                isKids ? 'min-h-[64px]' : 'min-h-[52px]'
+              } ${
                 isWrong
-                  ? 'bg-rose-100 border-rose-500 text-rose-700 animate-shake'
+                  ? 'bg-koreksi/10 border-koreksi text-koreksi animate-shake'
                   : isHinted
-                  ? 'bg-amber-100 border-amber-500 text-amber-900 ring-2 ring-amber-300'
-                  : 'bg-sky-50 hover:bg-white border-sky-300 text-slate-800 shadow-sm'
+                  ? 'bg-emas/15 border-emas text-tinta'
+                  : 'bg-halaman hover:bg-daun/50 border-daun text-tinta'
               }`}
             >
+              {isWrong && (
+                <X
+                  className="w-5 h-5 text-koreksi shrink-0"
+                  strokeWidth={2.5}
+                  aria-hidden="true"
+                />
+              )}
               <span
                 className={
                   isArabic
-                    ? 'font-arabic text-[22px] sm:text-[24px] leading-[1.9] select-none'
-                    : 'font-extrabold text-sm leading-snug select-none break-words'
+                    ? 'font-quran text-[26px] leading-[1.9] select-none'
+                    : 'font-bold text-base leading-snug select-none break-words'
                 }
               >
                 {choice.text}
