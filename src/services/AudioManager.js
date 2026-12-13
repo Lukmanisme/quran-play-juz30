@@ -2,6 +2,8 @@ class AudioManager {
   constructor() {
     this.ctx = null;
     this.enabled = true;
+    this.murottalVolume = 1;
+    this._isReciting = false;
     this.murottalAudio = typeof Audio !== 'undefined' ? new Audio() : null;
     if (this.murottalAudio) {
       this.murottalAudio.preload = 'auto';
@@ -16,8 +18,17 @@ class AudioManager {
     }
   }
 
+  setMurottalVolume(value) {
+    const vol = Math.max(0, Math.min(1, Number(value)));
+    this.murottalVolume = Number.isNaN(vol) ? 1 : vol;
+    if (this.murottalAudio) {
+      this.murottalAudio.volume = this.murottalVolume;
+    }
+  }
+
   stopMurottal() {
     this._murottalSeq += 1;
+    this._isReciting = false;
     if (!this.murottalAudio) return;
     this.murottalAudio.onended = null;
     this.murottalAudio.onerror = null;
@@ -43,9 +54,11 @@ class AudioManager {
     this.stopMurottal();
     const seq = ++this._murottalSeq;
     const audio = this.murottalAudio;
+    this._isReciting = true;
 
     const handleFail = () => {
       if (seq !== this._murottalSeq) return;
+      this._isReciting = false;
       audio.onended = null;
       audio.onerror = null;
       onFallback?.();
@@ -54,6 +67,7 @@ class AudioManager {
 
     audio.onended = () => {
       if (seq !== this._murottalSeq) return;
+      this._isReciting = false;
       audio.onended = null;
       audio.onerror = null;
       onEnded?.();
@@ -62,6 +76,7 @@ class AudioManager {
     audio.onerror = handleFail;
 
     try {
+      audio.volume = this.murottalVolume;
       audio.src = url;
       audio.currentTime = 0;
       const playPromise = audio.play();
@@ -131,6 +146,8 @@ class AudioManager {
   }
 
   _tone(freq, duration, { type = 'sine', gain = 0.14, delay = 0, endFreq = null } = {}) {
+    // Adab: jangan memutar efek suara di atas bacaan murottal yang sedang berjalan
+    if (this._isReciting) return;
     const ctx = this._getContext();
     if (!ctx) return;
 

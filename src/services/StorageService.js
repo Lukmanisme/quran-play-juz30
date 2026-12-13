@@ -11,16 +11,21 @@ const OLD_SURAH_CACHE_PREFIX = 'quran_play_juz30_surah_v2_';
 export const DEFAULT_PROFILE = {
   id: '',
   name: '',
+  audienceMode: 'anak', // 'anak' | 'dewasa'
+  arabicSize: 32,
   botColor: 'blue_light',
   botHat: 'peci_putih',
   coins: 0,
   sfxEnabled: true,
+  murottalVolume: 1,
+  reduceMotion: false,
   sortOrder: 'desc', // 'desc' (30 -> 1, ramah pemula) | 'asc' (1 -> 30)
   stageProgress: {},
   legacySurahProgress: {},
   segmentStages: {},
   murajaahStars: {},
   wrongAyahs: {},
+  murajaahToday: { date: '', count: 0 },
 };
 
 function createProfileId() {
@@ -55,18 +60,24 @@ function normalizeProfile(raw, fallbackId = '') {
     ...sharedStages,
     ...(raw?.segmentStages || {}),
   };
+  const audienceMode = raw?.audienceMode === 'dewasa' ? 'dewasa' : 'anak';
   return {
     ...DEFAULT_PROFILE,
     ...raw,
     id: raw?.id || fallbackId || createProfileId(),
+    audienceMode,
+    arabicSize: Number(raw?.arabicSize) || (audienceMode === 'anak' ? 32 : 28),
     coins: Number(raw?.coins) || 0,
     sfxEnabled: raw?.sfxEnabled ?? true,
+    murottalVolume: raw?.murottalVolume !== undefined ? Number(raw.murottalVolume) : 1,
+    reduceMotion: Boolean(raw?.reduceMotion),
     sortOrder: raw?.sortOrder || 'desc',
     stageProgress: raw?.stageProgress || {},
     legacySurahProgress: raw?.legacySurahProgress || {},
     segmentStages: mergedStages,
     murajaahStars: raw?.murajaahStars || {},
     wrongAyahs: raw?.wrongAyahs || {},
+    murajaahToday: raw?.murajaahToday || { date: '', count: 0 },
   };
 }
 
@@ -277,11 +288,22 @@ export const StorageService = {
     return normalizeProfile({ ...DEFAULT_PROFILE }, createProfileId());
   },
 
-  createNewProfile({ name, botColor, botHat, sfxEnabled = true, sortOrder = 'desc' }) {
+  createNewProfile({
+    name,
+    audienceMode = 'anak',
+    arabicSize,
+    botColor,
+    botHat,
+    sfxEnabled = true,
+    sortOrder = 'desc',
+  }) {
     const map = readProfilesMap();
+    const resolvedMode = audienceMode === 'dewasa' ? 'dewasa' : 'anak';
     const profile = normalizeProfile({
       id: createProfileId(),
       name: String(name || '').trim(),
+      audienceMode: resolvedMode,
+      arabicSize: Number(arabicSize) || (resolvedMode === 'anak' ? 32 : 28),
       botColor: botColor || DEFAULT_PROFILE.botColor,
       botHat: botHat || DEFAULT_PROFILE.botHat,
       coins: 0,
@@ -289,6 +311,9 @@ export const StorageService = {
       sortOrder,
       stageProgress: {},
       legacySurahProgress: {},
+      murajaahStars: {},
+      wrongAyahs: {},
+      murajaahToday: { date: '', count: 0 },
       createdAt: Date.now(),
       updatedAt: Date.now(),
     });
@@ -361,9 +386,13 @@ export const StorageService = {
         ...DEFAULT_PROFILE,
         id: currentProfile?.id || this.getActiveProfileId() || createProfileId(),
         name: currentProfile?.name || '',
+        audienceMode: currentProfile?.audienceMode || 'anak',
+        arabicSize: currentProfile?.arabicSize || 32,
         botColor: currentProfile?.botColor || DEFAULT_PROFILE.botColor,
         botHat: currentProfile?.botHat || DEFAULT_PROFILE.botHat,
         sfxEnabled: currentProfile?.sfxEnabled ?? true,
+        murottalVolume: currentProfile?.murottalVolume ?? 1,
+        reduceMotion: Boolean(currentProfile?.reduceMotion),
         sortOrder: currentProfile?.sortOrder || 'desc',
         coins: 0,
         stageProgress: {},
@@ -371,6 +400,7 @@ export const StorageService = {
         segmentStages: currentProfile?.segmentStages || {},
         murajaahStars: {},
         wrongAyahs: {},
+        murajaahToday: { date: '', count: 0 },
         createdAt: currentProfile?.createdAt || Date.now(),
       },
       currentProfile?.id

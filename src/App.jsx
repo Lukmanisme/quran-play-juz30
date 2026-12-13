@@ -15,6 +15,7 @@ import SambungAyatGame from './components/SambungAyatGame.jsx';
 import MurajaahGame from './components/MurajaahGame.jsx';
 import KelasMode from './components/KelasMode.jsx';
 import DuelGame from './components/DuelGame.jsx';
+import SettingsModal from './components/SettingsModal.jsx';
 
 const HASH_SCREEN_MAP = {
   '#/sambung-ayat': 'sambungAyat',
@@ -39,6 +40,7 @@ export default function App() {
   );
   const [selectedJuz, setSelectedJuz] = useState(30);
   const [activeSegment, setActiveSegment] = useState(null);
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
     StorageService.migrateOldSurahCacheToIndexedDB(VerseCache).catch(() => {});
@@ -46,8 +48,19 @@ export default function App() {
 
   useEffect(() => {
     audioManager.setEnabled(profile.sfxEnabled);
+    audioManager.setMurottalVolume(profile.murottalVolume ?? 1);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.reduceMotion = profile.reduceMotion ? 'true' : 'false';
+    }
     StorageService.saveProfile(profile);
   }, [profile]);
+
+  const handleUpdateSettings = useCallback((patch) => {
+    setProfile((prev) => ({
+      ...prev,
+      ...patch,
+    }));
+  }, []);
 
   const orderedSegments = useMemo(() => {
     const list = getSegmentsInJuz(selectedJuz).map((seg) => ({
@@ -387,17 +400,28 @@ export default function App() {
   }
 
   return (
-    <HomeHub
-      profile={profile}
-      onSelectMode={(target) => {
-        if (window.location.hash) {
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
-        setScreen(target);
-      }}
-      onEditProfile={() => setScreen('login')}
-      onToggleSfx={handleToggleSfx}
-      onResetProgress={handleResetProgress}
-    />
+    <>
+      <HomeHub
+        profile={profile}
+        onSelectMode={(target) => {
+          if (window.location.hash) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+          setScreen(target);
+        }}
+        onEditProfile={() => setScreen('login')}
+        onToggleSfx={handleToggleSfx}
+        onOpenSettings={() => setShowSettings(true)}
+        onResetProgress={handleResetProgress}
+      />
+      {showSettings && (
+        <SettingsModal
+          profile={profile}
+          onUpdateSettings={handleUpdateSettings}
+          onResetProgress={handleResetProgress}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+    </>
   );
 }

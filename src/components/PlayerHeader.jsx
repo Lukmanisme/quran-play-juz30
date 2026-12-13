@@ -1,5 +1,5 @@
 import React from 'react';
-import { Coins, Pencil, Volume2, VolumeX } from 'lucide-react';
+import { Coins, Settings, Users, Volume2, VolumeX } from 'lucide-react';
 import AvatarBot from './AvatarBot.jsx';
 import audioManager from '../services/AudioManager.js';
 
@@ -8,10 +8,13 @@ export default function PlayerHeader({
   subtitle,
   onEditProfile,
   onToggleSfx,
+  onOpenSettings,
   children,
 }) {
+  const isKids = (profile.audienceMode || 'anak') === 'anak';
+
   return (
-    <header className="sticky top-0 z-20 px-4 pt-3 pb-3 bg-sky-200/90 backdrop-blur-md border-b border-sky-300/60 md:rounded-b-3xl">
+    <header className="sticky top-0 z-20 px-4 pt-3 pb-3 bg-halaman border-b-2 border-daun">
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <button
           type="button"
@@ -19,33 +22,37 @@ export default function PlayerHeader({
             audioManager.playClick();
             onEditProfile();
           }}
-          className="btn-3d flex items-center gap-2 bg-white/95 pl-1.5 pr-3 py-1 rounded-2xl border-2 border-sky-300 border-b-4 shadow-sm min-w-0"
-          title="Ubah Profil & Avatar"
+          aria-label="Ganti pemain"
+          className="min-h-[48px] flex items-center gap-2.5 bg-white pl-2 pr-3 py-1.5 rounded-card border-2 border-daun hover:border-sampul/50 min-w-0 transition"
         >
           <AvatarBot
             colorId={profile.botColor}
             hatId={profile.botHat}
             size="xs"
-            animate={false}
           />
           <div className="text-left min-w-0">
-            <div className="flex items-center gap-1">
-              <span className="font-extrabold text-sm text-slate-800 truncate max-w-[115px]">
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-base text-tinta truncate max-w-[130px]">
                 {profile.name || 'Sahabat'}
               </span>
-              <Pencil className="w-3 h-3 text-sky-500 shrink-0" />
+              <Users className="w-4 h-4 text-sampul shrink-0" />
             </div>
-            <span className="block text-[10px] font-bold text-amber-600">
-              {subtitle}
+            <span className="block text-sm font-medium text-sampul-gelap truncate">
+              {subtitle || 'Ganti pemain'}
             </span>
           </div>
         </button>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="inline-flex items-center gap-1 bg-white/95 px-2.5 py-1.5 rounded-2xl border-2 border-amber-300 border-b-4 shadow-sm">
-            <Coins className="w-4 h-4 text-amber-500" />
-            <span className="font-black text-sm text-amber-700">{profile.coins || 0}</span>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {isKids && (
+            <div
+              aria-label={`${profile.coins || 0} koin`}
+              className="min-h-[48px] inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-chip border-2 border-daun"
+            >
+              <Coins className="w-4 h-4 text-emas" />
+              <span className="font-bold text-sm text-tinta">{profile.coins || 0}</span>
+            </div>
+          )}
 
           <button
             type="button"
@@ -53,15 +60,29 @@ export default function PlayerHeader({
               onToggleSfx();
               audioManager.playClick();
             }}
-            aria-label={profile.sfxEnabled ? 'Matikan suara' : 'Nyalakan suara'}
-            className="btn-3d p-2 rounded-2xl bg-white/95 border-2 border-sky-300 border-b-4 text-slate-700 shadow-sm"
+            aria-label={profile.sfxEnabled ? 'Matikan efek suara' : 'Nyalakan efek suara'}
+            className="w-12 h-12 rounded-card bg-white border-2 border-daun hover:border-sampul/50 text-sampul-gelap flex items-center justify-center transition"
           >
             {profile.sfxEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-500" />
+              <Volume2 className="w-5 h-5 text-sampul" />
             ) : (
-              <VolumeX className="w-4 h-4 text-slate-400" />
+              <VolumeX className="w-5 h-5 text-tinta/50" />
             )}
           </button>
+
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.playClick();
+                onOpenSettings();
+              }}
+              aria-label="Buka pengaturan"
+              className="w-12 h-12 rounded-card bg-white border-2 border-daun hover:border-sampul/50 text-sampul-gelap flex items-center justify-center transition"
+            >
+              <Settings className="w-5 h-5 text-sampul" />
+            </button>
+          )}
         </div>
       </div>
 
