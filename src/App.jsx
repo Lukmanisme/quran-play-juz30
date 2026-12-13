@@ -7,14 +7,35 @@ import StorageService from './services/StorageService.js';
 import VerseCache from './services/VerseCache.js';
 import audioManager from './services/AudioManager.js';
 import LoginProfile from './components/LoginProfile.jsx';
+import HomeHub from './components/HomeHub.jsx';
 import JuzList from './components/JuzList.jsx';
 import SurahList from './components/SurahList.jsx';
 import Gameplay from './components/Gameplay.jsx';
+import SambungAyatGame from './components/SambungAyatGame.jsx';
+import MurajaahGame from './components/MurajaahGame.jsx';
+import KelasMode from './components/KelasMode.jsx';
+import DuelGame from './components/DuelGame.jsx';
+
+const HASH_SCREEN_MAP = {
+  '#/sambung-ayat': 'sambungAyat',
+  '#/murajaah': 'murajaah',
+  '#/kelas': 'kelas',
+  '#/duel': 'duel',
+  '#/susun-ayat': 'juzList',
+};
+
+function getInitialHomeScreen() {
+  if (typeof window !== 'undefined') {
+    const mapped = HASH_SCREEN_MAP[window.location.hash];
+    if (mapped) return mapped;
+  }
+  return 'hub';
+}
 
 export default function App() {
   const [profile, setProfile] = useState(() => StorageService.loadProfile());
   const [screen, setScreen] = useState(() =>
-    StorageService.loadProfile().name ? 'juzList' : 'login'
+    StorageService.loadProfile().name ? getInitialHomeScreen() : 'login'
   );
   const [selectedJuz, setSelectedJuz] = useState(30);
   const [activeSegment, setActiveSegment] = useState(null);
@@ -66,14 +87,14 @@ export default function App() {
   const handleSaveAndStart = (updatedProfile) => {
     setProfile(updatedProfile);
     setActiveSegment(null);
-    setScreen('juzList');
+    setScreen(getInitialHomeScreen());
   };
 
   const handleCreateProfile = (newProfileInput) => {
     const created = StorageService.createNewProfile(newProfileInput);
     setProfile(created);
     setActiveSegment(null);
-    setScreen('juzList');
+    setScreen(getInitialHomeScreen());
   };
 
   const handleSwitchProfile = (profileId) => {
@@ -81,7 +102,7 @@ export default function App() {
     if (switched) {
       setProfile(switched);
       setActiveSegment(null);
-      setScreen('juzList');
+      setScreen(getInitialHomeScreen());
     }
   };
 
@@ -183,6 +204,47 @@ export default function App() {
     []
   );
 
+  const handleRecordSambungAnswer = useCallback((verseKey, isCorrect) => {
+    if (!verseKey) return;
+    setProfile((prev) => {
+      const nextWrong = { ...(prev.wrongAyahs || {}) };
+      if (isCorrect) {
+        if (nextWrong[verseKey]) {
+          if (nextWrong[verseKey] <= 1) delete nextWrong[verseKey];
+          else nextWrong[verseKey] -= 1;
+        }
+      } else {
+        nextWrong[verseKey] = (nextWrong[verseKey] || 0) + 1;
+      }
+      return {
+        ...prev,
+        wrongAyahs: nextWrong,
+      };
+    });
+  }, []);
+
+  const handleCompleteSambungSession = useCallback(({ earnedCoins }) => {
+    if (!earnedCoins) return;
+    setProfile((prev) => ({
+      ...prev,
+      coins: (prev.coins || 0) + earnedCoins,
+    }));
+  }, []);
+
+  const handleCompleteMurajaah = useCallback(({ starKey, stars, earnedCoins }) => {
+    setProfile((prev) => {
+      const prevStars = prev.murajaahStars?.[starKey] || 0;
+      return {
+        ...prev,
+        coins: (prev.coins || 0) + (earnedCoins || 0),
+        murajaahStars: {
+          ...(prev.murajaahStars || {}),
+          [starKey]: Math.max(prevStars, stars || 0),
+        },
+      };
+    });
+  }, []);
+
   const handleNextJuz = () => {
     if (!nextJuz) return;
     const segs = getSegmentsInJuz(nextJuz).map((seg) => ({
@@ -260,16 +322,81 @@ export default function App() {
     );
   }
 
+  if (screen === 'juzList') {
+    return (
+      <JuzList
+        profile={profile}
+        onSelectJuz={(juzNum) => {
+          setSelectedJuz(juzNum);
+          setScreen('surahList');
+        }}
+        onBackToHub={() => setScreen('hub')}
+        onEditProfile={() => setScreen('login')}
+        onToggleSfx={handleToggleSfx}
+        onToggleSortOrder={handleToggleSortOrder}
+        onResetProgress={handleResetProgress}
+      />
+    );
+  }
+
+  if (screen === 'sambungAyat') {
+    return (
+      <SambungAyatGame
+        profile={profile}
+        onBack={() => setScreen('hub')}
+        onEditProfile={() => setScreen('login')}
+        onToggleSfx={handleToggleSfx}
+        onRecordAnswer={handleRecordSambungAnswer}
+        onCompleteSession={handleCompleteSambungSession}
+      />
+    );
+  }
+
+  if (screen === 'murajaah') {
+    return (
+      <MurajaahGame
+        profile={profile}
+        onBack={() => setScreen('hub')}
+        onEditProfile={() => setScreen('login')}
+        onToggleSfx={handleToggleSfx}
+        onCompleteMurajaah={handleCompleteMurajaah}
+      />
+    );
+  }
+
+  if (screen === 'kelas') {
+    return (
+      <KelasMode
+        profile={profile}
+        onBack={() => setScreen('hub')}
+        onEditProfile={() => setScreen('login')}
+        onToggleSfx={handleToggleSfx}
+      />
+    );
+  }
+
+  if (screen === 'duel') {
+    return (
+      <DuelGame
+        profile={profile}
+        onBack={() => setScreen('hub')}
+        onEditProfile={() => setScreen('login')}
+        onToggleSfx={handleToggleSfx}
+      />
+    );
+  }
+
   return (
-    <JuzList
+    <HomeHub
       profile={profile}
-      onSelectJuz={(juzNum) => {
-        setSelectedJuz(juzNum);
-        setScreen('surahList');
+      onSelectMode={(target) => {
+        if (window.location.hash) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+        setScreen(target);
       }}
       onEditProfile={() => setScreen('login')}
       onToggleSfx={handleToggleSfx}
-      onToggleSortOrder={handleToggleSortOrder}
       onResetProgress={handleResetProgress}
     />
   );

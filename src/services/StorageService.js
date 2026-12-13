@@ -19,6 +19,8 @@ export const DEFAULT_PROFILE = {
   stageProgress: {},
   legacySurahProgress: {},
   segmentStages: {},
+  murajaahStars: {},
+  wrongAyahs: {},
 };
 
 function createProfileId() {
@@ -63,6 +65,8 @@ function normalizeProfile(raw, fallbackId = '') {
     stageProgress: raw?.stageProgress || {},
     legacySurahProgress: raw?.legacySurahProgress || {},
     segmentStages: mergedStages,
+    murajaahStars: raw?.murajaahStars || {},
+    wrongAyahs: raw?.wrongAyahs || {},
   };
 }
 
@@ -365,6 +369,8 @@ export const StorageService = {
         stageProgress: {},
         legacySurahProgress: {},
         segmentStages: currentProfile?.segmentStages || {},
+        murajaahStars: {},
+        wrongAyahs: {},
         createdAt: currentProfile?.createdAt || Date.now(),
       },
       currentProfile?.id

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowUpDown,
   Lock,
   RotateCcw,
@@ -23,6 +24,7 @@ import { ConfirmResetModal } from './Modals.jsx';
 export default function JuzList({
   profile,
   onSelectJuz,
+  onBackToHub,
   onEditProfile,
   onToggleSfx,
   onToggleSortOrder,
@@ -168,9 +170,24 @@ export default function JuzList({
           </div>
         </PlayerHeader>
 
-        {/* Sort Controls */}
-        <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2">
-          <h2 className="text-base font-black text-slate-800">Pilih Juz (1–30)</h2>
+        {/* Back & Sort Controls */}
+        <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            {onBackToHub && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playClick();
+                  onBackToHub();
+                }}
+                className="btn-3d inline-flex items-center gap-1 bg-white hover:bg-sky-50 px-2.5 py-1.5 rounded-xl border-2 border-sky-300 border-b-4 text-xs font-extrabold text-sky-800 shadow-sm"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Beranda</span>
+              </button>
+            )}
+            <h2 className="text-base font-black text-slate-800">Pilih Juz (1–30)</h2>
+          </div>
           <button
             type="button"
             onClick={() => {

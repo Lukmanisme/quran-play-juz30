@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quran-play-v4';
+const CACHE_NAME = 'quran-play-v5';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.svg', './icon-512.svg'];
 
 self.addEventListener('install', (event) => {
@@ -21,8 +21,8 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  // Data ayat dari api.quran.com dikelola oleh IndexedDB (VerseCache), tidak diduplikasi di SW
-  if (url.hostname.includes('api.quran.com')) {
+  // Data ayat dari api.quran.com dikelola oleh IndexedDB (VerseCache), dan /api/* selalu network-only
+  if (url.hostname.includes('api.quran.com') || url.pathname.startsWith('/api/')) {
     return;
   }
 

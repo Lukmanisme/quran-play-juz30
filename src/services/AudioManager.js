@@ -90,7 +90,7 @@ class AudioManager {
     });
   }
 
-  playAyahAudio(surahNumber, ayahNumber, { onEnded = null } = {}) {
+  playAyahAudio(surahNumber, ayahNumber, { onEnded = null, globalAyahId = null } = {}) {
     if (!this.enabled) {
       onEnded?.();
       return;
@@ -100,7 +100,19 @@ class AudioManager {
     const url = `https://everyayah.com/data/Alafasy_128kbps/${s}${a}.mp3`;
 
     this._playMurottalUrl(url, {
-      onFallback: () => this.playCorrect(),
+      onFallback: () => {
+        if (globalAyahId) {
+          this._playMurottalUrl(
+            `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalAyahId}.mp3`,
+            {
+              onFallback: () => this.playCorrect(),
+              onEnded,
+            }
+          );
+        } else {
+          this.playCorrect();
+        }
+      },
       onEnded,
     });
   }
