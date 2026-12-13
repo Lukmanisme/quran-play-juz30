@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Clock,
   Loader2,
   Play,
+  RotateCcw,
   Swords,
   Users,
   Volume2,
@@ -12,6 +14,16 @@ import PlayerHeader from './PlayerHeader.jsx';
 import QuizDataService from '../services/QuizDataService.js';
 import { generateSambungQuestions } from '../services/QuizEngine.js';
 import audioManager from '../services/AudioManager.js';
+
+function formatDurationMs(ms) {
+  const val = Number(ms) || 0;
+  if (val <= 0) return '-';
+  if (val < 60000) return `${(val / 1000).toFixed(1)} dtk`;
+  const totalSec = Math.round(val / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}m ${String(secs).padStart(2, '0')}d`;
+}
 
 async function duelApi(path, method = 'GET', payload = null) {
   const res = await fetch(`./api/duel/${path}`, {
@@ -45,6 +57,7 @@ export default function DuelGame({
   const [panjang, setPanjang] = useState(10);
 
   const [busy, setBusy] = useState(false);
+  const [rematchBusy, setRematchBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [room, setRoom] = useState(null);
@@ -53,38 +66,85 @@ export default function DuelGame({
   const [skor, setSkor] = useState(0);
   const [benar, setBenar] = useState(0);
   const [chosenIdx, setChosenIdx] = useState(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  const localRoundRef = useRef(1);
+  const startedAtRef = useRef(null);
 
   useEffect(() => {
     if (juz !== 30 && tingkat === 'mirip') setTingkat('sulit');
   }, [juz, tingkat]);
+
+  const applyRoomUpdate = useCallback((fresh) => {
+    if (!fresh?.kode) return;
+    const nextRound = Number(fresh.round || 1);
+    if (nextRound !== localRoundRef.current) {
+      localRoundRef.current = nextRound;
+      startedAtRef.current = null;
+      setIdx(0);
+      setSkor(0);
+      setBenar(0);
+      setChosenIdx(null);
+      setElapsedMs(0);
+    }
+    setRoom(fresh);
+  }, []);
 
   useEffect(() => {
     if (!room?.kode) return undefined;
     const timer = setInterval(async () => {
       try {
         const fresh = await duelApi(`state?kode=${encodeURIComponent(room.kode)}`);
-        if (fresh?.kode) setRoom(fresh);
+        applyRoomUpdate(fresh);
       } catch {
         // Abaikan polling error sementara
       }
     }, 2000);
     return () => clearInterval(timer);
-  }, [room?.kode]);
+  }, [room?.kode, applyRoomUpdate]);
+
+  useEffect(() => {
+    const isPlaying =
+      room &&
+      room.status === 'active' &&
+      idx < (room.soal?.length || 0);
+    if (isPlaying) {
+      if (!startedAtRef.current) {
+        startedAtRef.current = Date.now();
+      }
+      const tick = setInterval(() => {
+        if (startedAtRef.current) {
+          setElapsedMs(Date.now() - startedAtRef.current);
+        }
+      }, 500);
+      return () => clearInterval(tick);
+    }
+    return undefined;
+  }, [room, idx]);
+
+  const buildQuestionsForJuz = async (targetJuz, targetTingkat, targetPanjang) => {
+    const loaded = await QuizDataService.loadJuz(targetJuz);
+    return generateSambungQuestions({
+      verses: loaded.verses,
+      miripMap: loaded.miripMap,
+      cakupan: { tipe: 'juz' },
+      arah: 'sesudah',
+      tingkat:
+        Number(targetJuz) === 30
+          ? targetTingkat
+          : targetTingkat === 'mirip'
+          ? 'sulit'
+          : targetTingkat,
+      panjang: targetPanjang,
+    });
+  };
 
   const handleCreateRoom = async () => {
     setErrorMsg('');
     setBusy(true);
     try {
       const cleanName = hostName.trim() || 'Host';
-      const loaded = await QuizDataService.loadJuz(juz);
-      const soal = generateSambungQuestions({
-        verses: loaded.verses,
-        miripMap: loaded.miripMap,
-        cakupan: { tipe: 'juz' },
-        arah: 'sesudah',
-        tingkat: juz === 30 ? tingkat : tingkat === 'mirip' ? 'sulit' : tingkat,
-        panjang,
-      });
+      const soal = await buildQuestionsForJuz(juz, tingkat, panjang);
       if (!soal.length) {
         throw new Error('Gagal menyiapkan soal duel.');
       }
@@ -96,12 +156,15 @@ export default function DuelGame({
         arah: 'sesudah',
         soal,
       });
+      localRoundRef.current = Number(created.round || 1);
+      startedAtRef.current = null;
       setPlayerName(cleanName);
       setRoom(created);
       setIdx(0);
       setSkor(0);
       setBenar(0);
       setChosenIdx(null);
+      setElapsedMs(0);
     } catch (err) {
       setErrorMsg(
         err?.message ||
@@ -123,12 +186,15 @@ export default function DuelGame({
     try {
       const cleanName = joinName.trim() || 'Pemain';
       const joined = await duelApi('join', 'POST', { kode: code, nama: cleanName });
+      localRoundRef.current = Number(joined.round || 1);
+      startedAtRef.current = null;
       setPlayerName(cleanName);
       setRoom(joined);
       setIdx(0);
       setSkor(0);
       setBenar(0);
       setChosenIdx(null);
+      setElapsedMs(0);
     } catch (err) {
       setErrorMsg(err?.message || 'Gagal bergabung ke room.');
     } finally {
@@ -138,14 +204,44 @@ export default function DuelGame({
 
   const handleStartDuel = async () => {
     if (!room) return;
+    setErrorMsg('');
     try {
       const updated = await duelApi('start', 'POST', {
         kode: room.kode,
         nama: playerName,
       });
-      setRoom(updated);
+      startedAtRef.current = Date.now();
+      setElapsedMs(0);
+      applyRoomUpdate(updated);
     } catch (err) {
       setErrorMsg(err?.message || 'Gagal memulai duel.');
+    }
+  };
+
+  const handleRematch = async () => {
+    if (!room) return;
+    setErrorMsg('');
+    setRematchBusy(true);
+    try {
+      const roomJuz = Number(room.cakupan?.juz || 30);
+      const soal = await buildQuestionsForJuz(
+        roomJuz,
+        room.tingkat || 'sedang',
+        room.panjang || 10
+      );
+      if (!soal.length) {
+        throw new Error('Gagal menyiapkan soal baru.');
+      }
+      const rematched = await duelApi('rematch', 'POST', {
+        kode: room.kode,
+        nama: playerName,
+        soal,
+      });
+      applyRoomUpdate(rematched);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Gagal mengulang duel.');
+    } finally {
+      setRematchBusy(false);
     }
   };
 
@@ -167,10 +263,14 @@ export default function DuelGame({
       const nextBenar = benar + (isOk ? 1 : 0);
       const nextIdx = idx + 1;
       const done = nextIdx >= room.soal.length;
+      const durasiMs = startedAtRef.current
+        ? Math.max(0, Date.now() - startedAtRef.current)
+        : 0;
 
       setChosenIdx(optIdx);
       setSkor(nextSkor);
       setBenar(nextBenar);
+      if (done) setElapsedMs(durasiMs);
 
       duelApi('answer', 'POST', {
         kode: room.kode,
@@ -179,9 +279,10 @@ export default function DuelGame({
         benar: nextBenar,
         progres: nextIdx,
         selesai: done,
+        durasi_ms: durasiMs,
       })
         .then((up) => {
-          if (up?.kode) setRoom(up);
+          applyRoomUpdate(up);
         })
         .catch(() => {});
 
@@ -190,7 +291,7 @@ export default function DuelGame({
         setChosenIdx(null);
       }, 650);
     },
-    [room, chosenIdx, idx, skor, benar, playerName, profile.sfxEnabled]
+    [room, chosenIdx, idx, skor, benar, playerName, profile.sfxEnabled, applyRoomUpdate]
   );
 
   const duelRef = useRef({ room, idx, chosenIdx, selectOption });
@@ -210,28 +311,39 @@ export default function DuelGame({
 
   const leaveRoom = () => {
     audioManager.stopMurottal();
+    startedAtRef.current = null;
+    localRoundRef.current = 1;
     setRoom(null);
     setChosenIdx(null);
+    setElapsedMs(0);
   };
 
-  const renderScoreboard = (peserta = []) => (
+  const renderScoreboard = (peserta = [], totalSoal = 0) => (
     <div className="overflow-x-auto rounded-2xl border border-sky-200 bg-sky-50/50">
       <table className="w-full text-xs text-left">
         <thead className="bg-sky-100 text-sky-900 font-black">
           <tr>
-            <th className="px-3 py-2">Pemain</th>
-            <th className="px-3 py-2">Skor</th>
-            <th className="px-3 py-2">Progres</th>
-            <th className="px-3 py-2">Status</th>
+            <th className="px-2.5 py-2">#</th>
+            <th className="px-2.5 py-2">Pemain</th>
+            <th className="px-2.5 py-2">Skor</th>
+            <th className="px-2.5 py-2">Durasi</th>
+            <th className="px-2.5 py-2">Progres</th>
+            <th className="px-2.5 py-2">Status</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-sky-100">
-          {peserta.map((pt) => (
+          {peserta.map((pt, rankIdx) => (
             <tr key={pt.nama} className="font-bold text-slate-700">
-              <td className="px-3 py-2 font-black text-slate-800">{pt.nama}</td>
-              <td className="px-3 py-2">{pt.skor}</td>
-              <td className="px-3 py-2">{pt.progres}</td>
-              <td className="px-3 py-2">
+              <td className="px-2.5 py-2 font-black text-sky-700">{rankIdx + 1}</td>
+              <td className="px-2.5 py-2 font-black text-slate-800">{pt.nama}</td>
+              <td className="px-2.5 py-2">{pt.skor}</td>
+              <td className="px-2.5 py-2 whitespace-nowrap text-slate-600">
+                {formatDurationMs(pt.durasi_ms)}
+              </td>
+              <td className="px-2.5 py-2">
+                {totalSoal ? `${pt.progres}/${totalSoal}` : pt.progres}
+              </td>
+              <td className="px-2.5 py-2">
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                     pt.selesai
@@ -412,17 +524,17 @@ export default function DuelGame({
             <div className="bg-white/95 rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-lg p-5 text-center space-y-4">
               <div>
                 <span className="text-xs font-extrabold uppercase text-slate-500">
-                  Kode Room Duel
+                  Kode Room Duel • Ronde {room.round || 1}
                 </span>
                 <div className="text-3xl font-black tracking-[0.25em] text-emerald-700 bg-emerald-50 border-2 border-emerald-300 rounded-2xl py-2.5 px-6 inline-block mt-1">
                   {room.kode}
                 </div>
                 <p className="text-xs font-bold text-slate-500 mt-2">
-                  Tingkat: {room.tingkat} • {room.panjang} soal
+                  Juz {room.cakupan?.juz || 30} • Tingkat: {room.tingkat} • {room.panjang} soal
                 </p>
               </div>
 
-              {renderScoreboard(room.peserta)}
+              {renderScoreboard(room.peserta, room.panjang)}
 
               <div className="flex items-center justify-center gap-2 flex-wrap">
                 {room.host_nama === playerName ? (
@@ -442,24 +554,60 @@ export default function DuelGame({
             </div>
           ) : room.status === 'finished' || idx >= room.soal.length ? (
             <div className="bg-white/95 rounded-3xl border-2 border-emerald-300 border-b-[6px] shadow-lg p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-black text-slate-800">
-                  Klasemen Duel ({room.kode})
-                </h2>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 className="text-lg font-black text-slate-800">
+                    Klasemen Duel ({room.kode}) • Ronde {room.round || 1}
+                  </h2>
+                  <p className="text-xs font-bold text-slate-500">
+                    {room.status === 'finished'
+                      ? 'Semua peserta telah selesai.'
+                      : 'Kamu sudah selesai. Menunggu peserta lain...'}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-black bg-sky-100 text-sky-800 px-3 py-1 rounded-full">
+                  <Clock className="w-3.5 h-3.5" />
+                  Waktumu: {formatDurationMs(elapsedMs)}
+                </span>
+              </div>
+
+              {renderScoreboard(room.peserta, room.panjang)}
+
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                {room.host_nama === playerName ? (
+                  <button
+                    type="button"
+                    disabled={rematchBusy}
+                    onClick={() => {
+                      audioManager.playClick();
+                      handleRematch();
+                    }}
+                    className="btn-3d inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-75 text-white font-black text-sm border-2 border-emerald-600 border-b-4"
+                  >
+                    {rematchBusy ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <RotateCcw className="w-4 h-4" />
+                    )}
+                    <span>Main Lagi? (Soal Baru)</span>
+                  </button>
+                ) : (
+                  <span className="text-xs font-black bg-amber-100 text-amber-800 px-3 py-2 rounded-xl">
+                    Menunggu host ({room.host_nama}) menekan Main Lagi...
+                  </span>
+                )}
+
                 <button
                   type="button"
-                  onClick={leaveRoom}
-                  className="btn-3d px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-extrabold text-slate-700 border border-slate-300"
+                  onClick={() => {
+                    audioManager.playClick();
+                    leaveRoom();
+                  }}
+                  className="btn-3d px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700 border-2 border-slate-300 border-b-4"
                 >
-                  Keluar
+                  Keluar Room
                 </button>
               </div>
-              <p className="text-xs font-bold text-slate-500">
-                {room.status === 'finished'
-                  ? 'Semua peserta telah selesai.'
-                  : 'Kamu sudah selesai. Menunggu peserta lain...'}
-              </p>
-              {renderScoreboard(room.peserta)}
             </div>
           ) : (
             (() => {
@@ -467,9 +615,13 @@ export default function DuelGame({
               const answered = chosenIdx !== null;
               return (
                 <div className="bg-white/95 rounded-3xl border-2 border-sky-200 border-b-[6px] shadow-lg p-4 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-black bg-rose-100 text-rose-800 px-3 py-1 rounded-full">
                       Duel {room.kode} • Soal {idx + 1}/{room.soal.length}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs font-black bg-sky-100 text-sky-800 px-2.5 py-1 rounded-full">
+                      <Clock className="w-3.5 h-3.5" />
+                      {formatDurationMs(elapsedMs)}
                     </span>
                     <button
                       type="button"
@@ -530,7 +682,7 @@ export default function DuelGame({
                     })}
                   </div>
 
-                  {renderScoreboard(room.peserta)}
+                  {renderScoreboard(room.peserta, room.panjang)}
                 </div>
               );
             })()
